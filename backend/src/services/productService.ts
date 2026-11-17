@@ -1,4 +1,5 @@
 import { NotFoundError, findOrThrow } from "../utils/AppError.js";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import { AssetTypeRepository } from "../repositories/assetTypeRepository.js";
 import { ProductRepository } from "../repositories/productRepository.js";
 import { ActivityLogService } from "./activityLogService.js";
@@ -128,7 +129,7 @@ export class ProductService {
       locationId: updated.locationId,
       actor,
       metadata: {
-        changedFields: Object.keys(updates).filter((key) => key !== "updated_by"),
+        changedFields: changedFieldNames(updates),
       },
     });
 

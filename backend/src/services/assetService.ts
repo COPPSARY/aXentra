@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import { BadRequestError, ConflictError, findOrThrow } from "../utils/AppError.js";
 import { AssetRepository } from "../repositories/assetRepository.js";
 import { ProductRepository } from "../repositories/productRepository.js";
@@ -793,7 +794,7 @@ export class AssetService {
       locationId: updatedAsset.locationId,
       actor,
       metadata: {
-        changedFields: Object.keys(updates).filter((key) => key !== "updated_by"),
+        changedFields: changedFieldNames(updates),
         previousStatus: asset.status === updatedAsset.status ? undefined : asset.status,
       },
     });
