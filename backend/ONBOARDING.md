@@ -280,7 +280,10 @@ Add body schemas to `src/validators/`.
 Use `validate(schema)` for request bodies.
 Use `validateQuery(schema)` for query parameters.
 
-Joi removes unknown fields.
+Joi removes unknown fields, and the middleware logs them once per route and field.
+A config switch, off by default, turns that into a `400`.
+Names in requests and responses are `camelCase`; database columns are `snake_case`.
+`test/unit/contract/naming.contract.test.ts` fails when a name is in the wrong style.
 The middleware replaces the original request value.
 
 ### 8.3 Update the repository
