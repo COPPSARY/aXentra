@@ -64,6 +64,7 @@ vi.mock("../../../src/services/updateHelpers.js", () => ({
 }));
 
 import { UserService } from "../../../src/services/userService.js";
+import { ActivityLogService } from "../../../src/services/activityLogService.js";
 import { UserRepository } from "../../../src/repositories/userRepository.js";
 import { LocationRepository } from "../../../src/repositories/locationRepository.js";
 import { getAvatarObjectPublicUrl, uploadAvatar } from "../../../src/services/storageService.js";
@@ -492,6 +493,14 @@ describe("UserService", () => {
         avatarPic: "https://example.com/a.png",
         allowedLocationIds: [1],
       });
+      // Named as the API names them, without the audit columns or the password.
+      expect(ActivityLogService.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            changedFields: ["firstName", "lastName", "avatarPic"],
+          }),
+        })
+      );
     });
 
     it("should block admin from updating another user", async () => {

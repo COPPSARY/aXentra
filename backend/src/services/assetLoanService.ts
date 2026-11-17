@@ -5,6 +5,7 @@ import {
   NotFoundError,
   findOrThrow,
 } from "../utils/AppError.js";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import { config } from "../config/index.js";
 import { AssetLoanRepository } from "../repositories/assetLoanRepository.js";
 import { AssetLoanItemRepository } from "../repositories/assetLoanItemRepository.js";
@@ -635,7 +636,7 @@ export class AssetLoanService {
         locationId: updated.locationId,
         actor,
         metadata: {
-          changedFields: Object.keys(updates).filter((key) => key !== "updated_by"),
+          changedFields: changedFieldNames(updates),
           extended: Boolean(createdExtensionHistory),
           previousEndLoanDate: createdExtensionHistory ? existing.endLoanDate : undefined,
           newEndLoanDate: createdExtensionHistory ? updated.endLoanDate : undefined,

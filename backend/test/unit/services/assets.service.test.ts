@@ -306,6 +306,13 @@ describe("Asset Service - Uniqueness", () => {
       [1]
     );
     expect(updated.assetTag).toBe("ITA-NEW2-TAG2");
+    // The update is keyed by column (asset_tag); the activity log names the API field.
+    expect(ActivityLogService.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "updated",
+        metadata: expect.objectContaining({ changedFields: ["assetTag"] }),
+      })
+    );
   });
 
   it("updateAsset should allow updating assetType and location together when compatible", async () => {
