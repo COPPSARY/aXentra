@@ -58,6 +58,7 @@ import {
   getAssetLoanStatusLabel,
   resolveAssetLoanStatus,
 } from '../../utils/loan-status-display.utils';
+import { fieldNameToWords } from '../../../../shared/utils/field-name';
 
 interface DetailItem {
   label: string;
@@ -1453,7 +1454,7 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     const changedFields = Array.isArray(metadata['changedFields'])
       ? (metadata['changedFields'] as unknown[])
           .filter((field): field is string => typeof field === 'string')
-          .map((field) => this.humanizeLabel(field).toLowerCase())
+          .map(fieldNameToWords)
       : [];
     const previousStatus =
       typeof metadata['previousStatus'] === 'string'
