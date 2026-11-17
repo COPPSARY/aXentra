@@ -216,6 +216,12 @@ export const config = {
     retentionDays: Number(process.env.ACTIVITY_LOG_RETENTION_DAYS || 180),
   },
 
+  validation: {
+    // Off: unknown request fields are ignored (and logged). On: they are rejected
+    // with a 400 that suggests the field the client probably meant.
+    rejectUnknownFields: parseBoolean(process.env.REJECT_UNKNOWN_FIELDS, false),
+  },
+
   network: {
     trustProxy: parseTrustProxy(trustProxyRaw),
     trustCloudflareOnly: parseBoolean(process.env.TRUST_CLOUDFLARE_ONLY, false),
