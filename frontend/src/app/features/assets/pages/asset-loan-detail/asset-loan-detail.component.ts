@@ -64,6 +64,7 @@ import {
   getAssetLoanStatusLabel,
   resolveAssetLoanStatus,
 } from '../../utils/loan-status-display.utils';
+import { fieldNameToWords } from '../../../../shared/utils/field-name';
 
 type LoanItemStatusSelection = '' | Exclude<AssetLoanItemStatus, 'Loaned'>;
 
@@ -1348,7 +1349,7 @@ export class AssetLoanDetailComponent implements OnInit {
     const changedFields = Array.isArray(metadata['changedFields'])
       ? (metadata['changedFields'] as unknown[])
           .filter((field): field is string => typeof field === 'string')
-          .map((field) => field.replace(/[_-]+/g, ' ').toLowerCase())
+          .map(fieldNameToWords)
       : [];
 
     let summary: string;
