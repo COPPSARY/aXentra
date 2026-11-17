@@ -212,6 +212,12 @@ The application uses this middleware order:
 10. The error handler formats failures.
 
 Joi removes fields that are not in the selected schema.
+The server logs each removed field once per route, with a suggested correction
+when one is close (`full_name` for `fullName`). Values are never logged.
+A request that fails validation also lists the unknown fields in its error.
+
+A config switch makes the API answer an unknown field with `400` instead of
+ignoring it. It is off by default, so a client that sends extra fields keeps working.
 The service receives the validated value.
 
 ## Project structure
