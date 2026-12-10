@@ -74,25 +74,17 @@ Run all commands from this `backend/` directory.
 npm ci
 ```
 
-### 2. Create the environment file
+### 2. Configure the environment
 
-```bash
-cp .env.example .env
-```
+Copy the example environment file and fill it in. The backend needs:
 
-Set these values before startup:
+- the URL and a key for your Supabase project (the service-role key, so startup can check the storage buckets)
+- a long random secret for signing access tokens
+- the URL of the frontend, so its requests pass CORS
 
-```env
-NODE_ENV=development
-PORT=5000
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-JWT_SECRET=use-a-long-random-secret
-FRONTEND_URL=http://localhost:5173
-```
+The example file lists every setting, with comments.
 
-You can use `SUPABASE_KEY` when a service-role key is not available.
-The key must permit the startup database check.
+A key without service-role access also works, but it must permit the startup database check.
 
 The startup process connects to Supabase.
 It checks the configured storage buckets when the key permits this check.
@@ -235,7 +227,7 @@ backend/
 ├── test/
 │   ├── integration/     Route integration tests
 │   └── unit/            Unit tests
-├── .env.example
+├── (example environment file)
 ├── Dockerfile
 ├── package.json
 ├── tsconfig.json        Type checking for src and test
@@ -265,12 +257,8 @@ npx vitest run -t "should reject stale version"
 
 ## Production notes
 
-Production startup requires these settings:
-
-- `JWT_SECRET`
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_KEY`
-- `FRONTEND_URL`
+Production startup refuses to run without the Supabase URL and key, the
+token signing secret, and the frontend URL.
 
 Production startup rejects a localhost frontend URL.
 Production refresh cookies use secure transport by default.

@@ -179,11 +179,13 @@ The repository uses row counts from these results.
 
 ### Configuration
 
-| Setting | Environment variable | Default |
-|---|---|---|
-| Enabled | `ENABLE_OVERDUE_CRON` | Enabled outside tests |
-| Schedule | `OVERDUE_CRON_SCHEDULE` | `5 0 * * *` |
-| Timezone | `OVERDUE_CRON_TIMEZONE` | `Asia/Phnom_Penh` |
+| Setting | Default |
+|---|---|
+| Enabled | Enabled outside tests |
+| Schedule | `5 0 * * *` |
+| Timezone | `Asia/Phnom_Penh` |
+
+Each setting can be changed in the environment configuration.
 
 The default schedule runs at 00:05 each day.
 

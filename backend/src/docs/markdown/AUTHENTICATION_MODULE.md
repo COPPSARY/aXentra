@@ -201,9 +201,9 @@ Every successful login creates an access token.
 Every successful refresh also creates a new access token.
 
 The default access-token life is one day.
-`JWT_EXPIRES_IN` changes this value.
+A configuration setting changes this value.
 
-The backend signs access tokens with `JWT_SECRET`.
+The backend signs access tokens with a configured secret.
 The backend does not store access tokens.
 
 An access token remains valid until its expiry.
@@ -215,7 +215,7 @@ Logout does not add the access token to a revocation list.
 `rememberMe: false` does not create one.
 
 The default refresh-token life is 30 days.
-`REFRESH_TOKEN_TTL_DAYS` changes this value.
+A configuration setting changes this value.
 
 A remembered login revokes the user's other active refresh tokens.
 A login without remembrance does not revoke an existing refresh token.

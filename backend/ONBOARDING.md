@@ -39,25 +39,16 @@ npm ci
 
 ### 2.3 Configure the environment
 
-Create the local environment file:
+Copy the example environment file and fill it in. The backend needs:
 
-```bash
-cp .env.example .env
-```
+- the URL and a key for your Supabase project (the service-role key, so startup can check the storage buckets)
+- a long random secret for signing access tokens
+- the URL of the frontend, so its requests pass CORS
 
-Set these required development values:
+The example file lists every setting, with comments.
 
-```env
-NODE_ENV=development
-PORT=5000
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-JWT_SECRET=use-a-long-random-secret
-FRONTEND_URL=http://localhost:5173
-```
-
-Never commit `.env`.
-Never put a real secret in `.env.example`.
+Never commit your environment file.
+Never put a real secret in the example file.
 
 The startup process checks the Supabase connection.
 It checks the configured storage buckets when the key permits this check.
@@ -407,9 +398,9 @@ Check these common causes:
 
 - Missing Supabase credentials
 - Invalid Supabase permissions
-- Missing `JWT_SECRET`
+- Missing token signing secret
 - Storage bucket configuration
-- Invalid production `FRONTEND_URL`
+- Invalid production frontend URL
 - Real-time startup failure
 
 ## 11. Common mistakes
@@ -426,7 +417,7 @@ Avoid these mistakes:
 - Do not add an endpoint without an OpenAPI update.
 - Do not assume each service repeats the route permission check.
 - Do not add authentication to the public loan-share route.
-- Do not commit `.env` or tokens.
+- Do not commit your environment file or tokens.
 
 ## 12. Commands
 
