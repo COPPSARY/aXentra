@@ -1,4 +1,5 @@
 import { requirePermission } from "../utils/rbac.js";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import {
   BadRequestError,
   ConflictError,
@@ -134,7 +135,7 @@ export class LocationService {
       locationName: updated.name,
       actor,
       metadata: {
-        changedFields: Object.keys(updates).filter((key) => key !== "updated_by"),
+        changedFields: changedFieldNames(updates),
       },
     });
 
