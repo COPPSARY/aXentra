@@ -4,6 +4,7 @@ import {
   NotFoundError,
   findOrThrow,
 } from "../utils/AppError.js";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import { AssetRepository } from "../repositories/assetRepository.js";
 import { AssetTypeRepository } from "../repositories/assetTypeRepository.js";
 import { AssetTypeFieldRepository } from "../repositories/assetTypeFieldRepository.js";
@@ -588,7 +589,7 @@ export class AssetTypeService {
       locationId: updated.locationId,
       actor,
       metadata: {
-        changedFields: Object.keys(updates).filter((key) => key !== "updatedBy"),
+        changedFields: changedFieldNames(updates),
       },
     });
 

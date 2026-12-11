@@ -43,6 +43,7 @@ import {
   SoftwareLicenseStatus,
   SoftwareLicensesApiService,
 } from '../../services/software-licenses-api.service';
+import { fieldNameToWords } from '../../../../shared/utils/field-name';
 
 
 interface HistoryEntry {
@@ -639,7 +640,7 @@ export class SoftwareLicenseDetailComponent implements OnInit, OnDestroy {
     const changedFields = Array.isArray(metadata['changedFields'])
       ? (metadata['changedFields'] as unknown[])
           .filter((field): field is string => typeof field === 'string')
-          .map((field) => this.humanizeLabel(field).toLowerCase())
+          .map(fieldNameToWords)
       : [];
 
     let summary: string;

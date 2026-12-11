@@ -3,6 +3,7 @@ import {
   ConflictError,
   findOrThrow,
 } from "../utils/AppError.js";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import { SoftwareLicenseRepository } from "../repositories/softwareLicenseRepository.js";
 import { LicenseLinkAssetRepository } from "../repositories/licenseLinkAssetRepository.js";
 import { FileRepository } from "../repositories/fileRepository.js";
@@ -670,7 +671,7 @@ export class SoftwareLicenseService {
       locationId: updatedSoftwareLicense.locationId,
       actor,
       metadata: {
-        changedFields: Object.keys(updates).filter((key) => key !== "updated_by"),
+        changedFields: changedFieldNames(updates),
       },
     });
 

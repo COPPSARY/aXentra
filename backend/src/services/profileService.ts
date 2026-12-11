@@ -1,4 +1,5 @@
 import { BadRequestError, findOrThrow } from "../utils/AppError.js";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import { requirePermission } from "../utils/rbac.js";
 import { ProfileRepository } from "../repositories/profileRepository.js";
 import { ActivityLogService } from "./activityLogService.js";
@@ -138,7 +139,7 @@ export class ProfileService {
       locationId: updated.locationId,
       actor,
       metadata: {
-        changedFields: Object.keys(updates).filter((key) => key !== "updated_by"),
+        changedFields: changedFieldNames(updates),
       },
     });
 

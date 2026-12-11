@@ -1,4 +1,5 @@
 import { UserRepository } from "../repositories/userRepository.js";
+import { changedFieldNames } from "../utils/fieldNames.js";
 import {
   BadRequestError,
   ConflictError,
@@ -473,9 +474,7 @@ export class UserService {
       actor,
       metadata: {
         // Never log the value; "password" here is only the column name.
-        changedFields: Object.keys(updates).filter(
-          (key) => key !== "updated_at" && key !== "password"
-        ),
+        changedFields: changedFieldNames(updates, ["password"]),
         passwordChanged: Object.prototype.hasOwnProperty.call(updates, "password"),
         roleChanged: user.role !== updatedUser.role,
       },
@@ -548,7 +547,7 @@ export class UserService {
       status: updatedUser.role,
       actor,
       actorName: buildActivityUserLabel(user),
-      metadata: { changedFields: ["avatar_pic"] },
+      metadata: { changedFields: ["avatarPic"] },
     });
 
     return UserService.buildUserResponseWithLocations(updatedUser);
