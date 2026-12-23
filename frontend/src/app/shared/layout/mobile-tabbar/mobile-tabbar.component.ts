@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Component,
@@ -9,6 +8,7 @@ import {
   inject,
   signal,
   viewChild,
+  DOCUMENT
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';

@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   Directive,
   ElementRef,
@@ -8,6 +7,7 @@ import {
   NgZone,
   OnDestroy,
   Renderer2,
+  DOCUMENT
 } from '@angular/core';
 
 /** Maximum number of characters of tooltip content (Requirement 7.1). */
