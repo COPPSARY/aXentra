@@ -346,11 +346,11 @@ Unexpected mapper or broadcast failures can reject its asynchronous task.
 
 ## 9. Tests
 
-- `test/unit/realtime/subscriber.test.ts`
-- `test/unit/realtime/eventMapper.test.ts`
-- `test/unit/realtime/eventAuthorizer.test.ts`
-- `test/unit/realtime/sseHub.test.ts`
-- `test/integration/routes/realtime.routes.test.ts`
+- `src/features/realtime/tests/subscriber.test.ts`
+- `src/features/realtime/tests/eventMapper.test.ts`
+- `src/features/realtime/tests/eventAuthorizer.test.ts`
+- `src/features/realtime/tests/sseHub.test.ts`
+- `src/features/realtime/tests/realtime.routes.test.ts`
 
 The subscriber tests cover registration, status logging, payload dispatch, and shutdown.
 
@@ -372,17 +372,17 @@ Route tests cover authentication, dashboard permission, and stream service argum
 
 | Function | File |
 |---|---|
-| Route | [`src/routes/realtime.ts`](../../routes/realtime.ts) |
-| Controller | [`src/controllers/realtimeController.ts`](../../controllers/realtimeController.ts) |
-| Service wiring | [`src/services/realtime/service.ts`](../../services/realtime/service.ts) |
-| Subscriber | [`src/services/realtime/subscriber.ts`](../../services/realtime/subscriber.ts) |
-| Event mapper | [`src/services/realtime/eventMapper.ts`](../../services/realtime/eventMapper.ts) |
-| Event authorization | [`src/services/realtime/eventAuthorizer.ts`](../../services/realtime/eventAuthorizer.ts) |
-| SSE hub | [`src/services/realtime/sseHub.ts`](../../services/realtime/sseHub.ts) |
-| Table configuration | [`src/services/realtime/tableConfig.ts`](../../services/realtime/tableConfig.ts) |
+| Route | [`src/features/realtime/routes/realtime.ts`](../../features/realtime/routes/realtime.ts) |
+| Controller | [`src/features/realtime/controllers/realtimeController.ts`](../../features/realtime/controllers/realtimeController.ts) |
+| Service wiring | [`src/features/realtime/services/service.ts`](../../features/realtime/services/service.ts) |
+| Subscriber | [`src/features/realtime/services/subscriber.ts`](../../features/realtime/services/subscriber.ts) |
+| Event mapper | [`src/features/realtime/services/eventMapper.ts`](../../features/realtime/services/eventMapper.ts) |
+| Event authorization | [`src/features/realtime/services/eventAuthorizer.ts`](../../features/realtime/services/eventAuthorizer.ts) |
+| SSE hub | [`src/features/realtime/services/sseHub.ts`](../../features/realtime/services/sseHub.ts) |
+| Table configuration | [`src/features/realtime/services/tableConfig.ts`](../../features/realtime/services/tableConfig.ts) |
 | Supabase configuration | [`src/config/supabase.ts`](../../config/supabase.ts) |
 | Startup integration | [`src/config/startup.ts`](../../config/startup.ts) |
-| Authentication service | [`src/services/authService.ts`](../../services/authService.ts) |
-| User repository | [`src/repositories/userRepository.ts`](../../repositories/userRepository.ts) |
-| Unit test folder | [`test/unit/realtime`](../../../test/unit/realtime) |
-| Route tests | [`test/integration/routes/realtime.routes.test.ts`](../../../test/integration/routes/realtime.routes.test.ts) |
+| Authentication service | [`src/features/auth/services/authService.ts`](../../features/auth/services/authService.ts) |
+| User repository | [`src/features/users/repositories/userRepository.ts`](../../features/users/repositories/userRepository.ts) |
+| Unit test folder | [`src/features/realtime/tests`](../../features/realtime/tests) |
+| Route tests | [`src/features/realtime/tests/realtime.routes.test.ts`](../../features/realtime/tests/realtime.routes.test.ts) |

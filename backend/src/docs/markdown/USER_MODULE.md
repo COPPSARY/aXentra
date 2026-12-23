@@ -288,9 +288,9 @@ The response mapper converts a public avatar object path to a public URL.
 
 ## 9. Tests
 
-- `test/unit/services/user.service.test.ts`
-- `test/unit/models/user.model.test.ts`
-- `test/integration/routes/users.routes.test.ts`
+- `src/features/users/tests/user.service.test.ts`
+- `src/features/users/tests/user.model.test.ts`
+- `src/features/users/tests/users.routes.test.ts`
 
 The route tests cover authentication, authorization, ownership, and validation.
 They also cover avatar uploads and controller arguments.
@@ -305,18 +305,18 @@ They also reject password values that do not contain an Argon2 hash.
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/users.ts`](../../routes/users.ts) |
-| Controller | [`src/controllers/userController.ts`](../../controllers/userController.ts) |
-| Service | [`src/services/userService.ts`](../../services/userService.ts) |
-| Repository | [`src/repositories/userRepository.ts`](../../repositories/userRepository.ts) |
-| Model | [`src/models/userModel.ts`](../../models/userModel.ts) |
-| Location model | [`src/models/userLocationModel.ts`](../../models/userLocationModel.ts) |
-| Validator | [`src/validators/user.ts`](../../validators/user.ts) |
-| Password validator | [`src/validators/password.ts`](../../validators/password.ts) |
-| Authorization middleware | [`src/middleware/rbac.ts`](../../middleware/rbac.ts) |
-| Upload middleware | [`src/middleware/upload.ts`](../../middleware/upload.ts) |
+| Route | [`src/features/users/routes/users.ts`](../../features/users/routes/users.ts) |
+| Controller | [`src/features/users/controllers/userController.ts`](../../features/users/controllers/userController.ts) |
+| Service | [`src/features/users/services/userService.ts`](../../features/users/services/userService.ts) |
+| Repository | [`src/features/users/repositories/userRepository.ts`](../../features/users/repositories/userRepository.ts) |
+| Model | [`src/features/users/models/userModel.ts`](../../features/users/models/userModel.ts) |
+| Location model | [`src/features/users/models/userLocationModel.ts`](../../features/users/models/userLocationModel.ts) |
+| Validator | [`src/features/users/validators/user.ts`](../../features/users/validators/user.ts) |
+| Password validator | [`src/features/auth/validators/password.ts`](../../features/auth/validators/password.ts) |
+| Authorization middleware | [`src/shared/middleware/rbac.ts`](../../shared/middleware/rbac.ts) |
+| Upload middleware | [`src/shared/middleware/upload.ts`](../../shared/middleware/upload.ts) |
 | Permission configuration | [`src/config/rbac.ts`](../../config/rbac.ts) |
-| Storage service | [`src/services/storageService.ts`](../../services/storageService.ts) |
-| Response mapper | [`src/utils/userResponse.ts`](../../utils/userResponse.ts) |
-| Location scope utility | [`src/utils/locationScope.ts`](../../utils/locationScope.ts) |
-| Pagination utility | [`src/utils/pagination.ts`](../../utils/pagination.ts) |
+| Storage service | [`src/shared/services/storageService.ts`](../../shared/services/storageService.ts) |
+| Response mapper | [`src/features/users/utils/userResponse.ts`](../../features/users/utils/userResponse.ts) |
+| Location scope utility | [`src/shared/utils/locationScope.ts`](../../shared/utils/locationScope.ts) |
+| Pagination utility | [`src/shared/utils/pagination.ts`](../../shared/utils/pagination.ts) |

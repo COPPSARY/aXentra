@@ -226,26 +226,31 @@ The service receives the validated value.
 backend/
 ├── src/
 │   ├── config/          Runtime configuration and startup
-│   ├── controllers/     HTTP adapters
-│   ├── docs/            OpenAPI source and onboarding
-│   ├── middleware/      Authentication, validation, uploads, and errors
-│   ├── models/          Database row mappings
-│   ├── repositories/    Table queries
-│   ├── routes/          Endpoint definitions
-│   ├── services/        Business rules and external services
-│   ├── utils/           Shared functions and error types
-│   ├── validators/      Joi schemas
-│   ├── types/           Shared types (Actor, LocationScope) and Express augmentation
+│   ├── docs/            OpenAPI source and module documents
+│   ├── features/        One folder per feature (assets, assetLoans, auth, users, ...)
+│   │   └── <feature>/
+│   │       ├── controllers/   HTTP adapters
+│   │       ├── models/        Database row mappings
+│   │       ├── repositories/  Table queries
+│   │       ├── routes/        Endpoint definitions
+│   │       ├── services/      Business rules
+│   │       ├── validators/    Joi schemas and input types
+│   │       ├── utils/         Helpers used mainly by this feature
+│   │       └── tests/         Unit and route tests for this feature
+│   ├── shared/          Code used across features
+│   │   ├── middleware/  Authentication, validation, uploads, and errors
+│   │   ├── repositories/ Query helpers (location scope, error unwrapping)
+│   │   ├── services/    Storage and update helpers
+│   │   ├── utils/       Shared functions and error types
+│   │   ├── types/       Shared types (Actor, LocationScope) and Express augmentation
+│   │   └── tests/       Tests for shared code, the naming contract, and test helpers
 │   ├── app.ts           Express application
 │   └── server.ts        Process entry point
-├── test/
-│   ├── integration/     Route integration tests
-│   └── unit/            Unit tests
 ├── .env.example
 ├── Dockerfile
 ├── package.json
-├── tsconfig.json        Type checking for src and test
-├── tsconfig.build.json  Build for src only, output in dist/
+├── tsconfig.json        Type checking for src, tests included
+├── tsconfig.build.json  Build for src without tests, output in dist/
 └── vitest.config.ts
 ```
 
@@ -260,7 +265,7 @@ They usually replace the service layer with mocks.
 Run one test file with this command:
 
 ```bash
-npx vitest run test/unit/services/auth.service.test.ts
+npx vitest run src/features/auth/tests/auth.service.test.ts
 ```
 
 Run one named test with this command:

@@ -231,8 +231,8 @@ The location helper returns `403` for an out-of-scope valid identifier.
 
 ## 9. Tests
 
-- `test/unit/services/search.service.test.ts`
-- `test/integration/routes/search.routes.test.ts`
+- `src/features/search/tests/search.service.test.ts`
+- `src/features/search/tests/search.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -254,13 +254,13 @@ The database function itself needs database-level tests outside these unit tests
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/search.ts`](../../routes/search.ts) |
-| Controller | [`src/controllers/searchController.ts`](../../controllers/searchController.ts) |
-| Service | [`src/services/searchService.ts`](../../services/searchService.ts) |
-| Repository | [`src/repositories/searchRepository.ts`](../../repositories/searchRepository.ts) |
-| Validator | [`src/validators/search.ts`](../../validators/search.ts) |
-| Query middleware | [`src/middleware/validate.ts`](../../middleware/validate.ts) |
-| Location scope | [`src/utils/locationScope.ts`](../../utils/locationScope.ts) |
-| Service tests | [`test/unit/services/search.service.test.ts`](../../../test/unit/services/search.service.test.ts) |
-| Route tests | [`test/integration/routes/search.routes.test.ts`](../../../test/integration/routes/search.routes.test.ts) |
+| Route | [`src/features/search/routes/search.ts`](../../features/search/routes/search.ts) |
+| Controller | [`src/features/search/controllers/searchController.ts`](../../features/search/controllers/searchController.ts) |
+| Service | [`src/features/search/services/searchService.ts`](../../features/search/services/searchService.ts) |
+| Repository | [`src/features/search/repositories/searchRepository.ts`](../../features/search/repositories/searchRepository.ts) |
+| Validator | [`src/features/search/validators/search.ts`](../../features/search/validators/search.ts) |
+| Query middleware | [`src/shared/middleware/validate.ts`](../../shared/middleware/validate.ts) |
+| Location scope | [`src/shared/utils/locationScope.ts`](../../shared/utils/locationScope.ts) |
+| Service tests | [`src/features/search/tests/search.service.test.ts`](../../features/search/tests/search.service.test.ts) |
+| Route tests | [`src/features/search/tests/search.routes.test.ts`](../../features/search/tests/search.routes.test.ts) |
 | Scope reference | [`LOCATION_SCOPE_MODULE.md`](LOCATION_SCOPE_MODULE.md) |

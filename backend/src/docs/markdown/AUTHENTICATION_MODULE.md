@@ -401,8 +401,8 @@ The service suppresses email-delivery errors after it logs them.
 
 ## 9. Tests
 
-- `test/unit/services/auth.service.test.ts`
-- `test/integration/routes/auth.routes.test.ts`
+- `src/features/auth/tests/auth.service.test.ts`
+- `src/features/auth/tests/auth.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -429,19 +429,19 @@ The route tests cover these cases:
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/auth.ts`](../../routes/auth.ts) |
-| Controller | [`src/controllers/authController.ts`](../../controllers/authController.ts) |
-| Service | [`src/services/authService.ts`](../../services/authService.ts) |
-| Token repository | [`src/repositories/authRepository.ts`](../../repositories/authRepository.ts) |
-| User repository | [`src/repositories/userRepository.ts`](../../repositories/userRepository.ts) |
-| Token model | [`src/models/authTokenModel.ts`](../../models/authTokenModel.ts) |
-| User model | [`src/models/userModel.ts`](../../models/userModel.ts) |
-| Validator | [`src/validators/auth.ts`](../../validators/auth.ts) |
-| Password validator | [`src/validators/password.ts`](../../validators/password.ts) |
-| Authentication middleware | [`src/middleware/rbac.ts`](../../middleware/rbac.ts) |
-| Rate limiter | [`src/middleware/rateLimiter.ts`](../../middleware/rateLimiter.ts) |
-| JWT functions | [`src/utils/jwt.ts`](../../utils/jwt.ts) |
-| Token functions | [`src/utils/crypto.ts`](../../utils/crypto.ts) |
+| Route | [`src/features/auth/routes/auth.ts`](../../features/auth/routes/auth.ts) |
+| Controller | [`src/features/auth/controllers/authController.ts`](../../features/auth/controllers/authController.ts) |
+| Service | [`src/features/auth/services/authService.ts`](../../features/auth/services/authService.ts) |
+| Token repository | [`src/features/auth/repositories/authRepository.ts`](../../features/auth/repositories/authRepository.ts) |
+| User repository | [`src/features/users/repositories/userRepository.ts`](../../features/users/repositories/userRepository.ts) |
+| Token model | [`src/features/auth/models/authTokenModel.ts`](../../features/auth/models/authTokenModel.ts) |
+| User model | [`src/features/users/models/userModel.ts`](../../features/users/models/userModel.ts) |
+| Validator | [`src/features/auth/validators/auth.ts`](../../features/auth/validators/auth.ts) |
+| Password validator | [`src/features/auth/validators/password.ts`](../../features/auth/validators/password.ts) |
+| Authentication middleware | [`src/shared/middleware/rbac.ts`](../../shared/middleware/rbac.ts) |
+| Rate limiter | [`src/shared/middleware/rateLimiter.ts`](../../shared/middleware/rateLimiter.ts) |
+| JWT functions | [`src/shared/utils/jwt.ts`](../../shared/utils/jwt.ts) |
+| Token functions | [`src/shared/utils/crypto.ts`](../../shared/utils/crypto.ts) |
 | Configuration | [`src/config/index.ts`](../../config/index.ts) |
-| Email service | [`src/services/emailService.ts`](../../services/emailService.ts) |
-| Realtime service | [`src/services/realtime/service.ts`](../../services/realtime/service.ts) |
+| Email service | [`src/features/auth/services/emailService.ts`](../../features/auth/services/emailService.ts) |
+| Realtime service | [`src/features/realtime/services/service.ts`](../../features/realtime/services/service.ts) |

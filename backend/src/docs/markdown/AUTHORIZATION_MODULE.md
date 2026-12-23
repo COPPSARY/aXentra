@@ -256,8 +256,8 @@ Location-scoped item lookup can return `404` to hide a row.
 
 ## 9. Tests
 
-- `test/unit/utils/rbac.config.test.ts`
-- `test/integration/routes/users.routes.test.ts`
+- `src/shared/tests/rbac.config.test.ts`
+- `src/features/users/tests/users.routes.test.ts`
 - Other integration route test files
 
 The matrix tests verify these items:
@@ -280,9 +280,9 @@ Service tests verify `requirePermission` where services use it.
 | Function | File |
 |---|---|
 | Permission matrix | [`src/config/rbac.ts`](../../config/rbac.ts) |
-| Route middleware | [`src/middleware/rbac.ts`](../../middleware/rbac.ts) |
-| Permission functions | [`src/utils/rbac.ts`](../../utils/rbac.ts) |
+| Route middleware | [`src/shared/middleware/rbac.ts`](../../shared/middleware/rbac.ts) |
+| Permission functions | [`src/shared/utils/rbac.ts`](../../shared/utils/rbac.ts) |
 | Authentication module | [`AUTHENTICATION_MODULE.md`](AUTHENTICATION_MODULE.md) |
 | Location-scope module | [`LOCATION_SCOPE_MODULE.md`](LOCATION_SCOPE_MODULE.md) |
-| Matrix tests | [`test/unit/utils/rbac.config.test.ts`](../../../test/unit/utils/rbac.config.test.ts) |
-| User route tests | [`test/integration/routes/users.routes.test.ts`](../../../test/integration/routes/users.routes.test.ts) |
+| Matrix tests | [`src/shared/tests/rbac.config.test.ts`](../../shared/tests/rbac.config.test.ts) |
+| User route tests | [`src/features/users/tests/users.routes.test.ts`](../../features/users/tests/users.routes.test.ts) |

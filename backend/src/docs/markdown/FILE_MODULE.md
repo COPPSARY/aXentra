@@ -373,9 +373,9 @@ softwareLicenses[]
 
 ## 9. Tests
 
-- `test/unit/services/file.service.test.ts`
-- `test/integration/routes/files.routes.test.ts`
-- `test/unit/services/storage.service.test.ts`
+- `src/features/files/tests/file.service.test.ts`
+- `src/features/files/tests/files.routes.test.ts`
+- `src/shared/tests/storage.service.test.ts`
 
 The file service tests cover these cases:
 
@@ -397,16 +397,16 @@ Route tests cover multipart fields, authentication, permission checks, validatio
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/files.ts`](../../routes/files.ts) |
-| Controller | [`src/controllers/fileController.ts`](../../controllers/fileController.ts) |
-| Service | [`src/services/fileService.ts`](../../services/fileService.ts) |
-| Repository | [`src/repositories/fileRepository.ts`](../../repositories/fileRepository.ts) |
-| Model | [`src/models/fileModel.ts`](../../models/fileModel.ts) |
-| Validator | [`src/validators/file.ts`](../../validators/file.ts) |
-| Upload middleware | [`src/middleware/upload.ts`](../../middleware/upload.ts) |
-| Image helpers | [`src/utils/imageBundle.ts`](../../utils/imageBundle.ts) |
-| Storage service | [`src/services/storageService.ts`](../../services/storageService.ts) |
-| Asset repository | [`src/repositories/assetRepository.ts`](../../repositories/assetRepository.ts) |
-| License repository | [`src/repositories/softwareLicenseRepository.ts`](../../repositories/softwareLicenseRepository.ts) |
-| Optimistic locking | [`src/utils/optimisticLocking.ts`](../../utils/optimisticLocking.ts) |
+| Route | [`src/features/files/routes/files.ts`](../../features/files/routes/files.ts) |
+| Controller | [`src/features/files/controllers/fileController.ts`](../../features/files/controllers/fileController.ts) |
+| Service | [`src/features/files/services/fileService.ts`](../../features/files/services/fileService.ts) |
+| Repository | [`src/features/files/repositories/fileRepository.ts`](../../features/files/repositories/fileRepository.ts) |
+| Model | [`src/features/files/models/fileModel.ts`](../../features/files/models/fileModel.ts) |
+| Validator | [`src/features/files/validators/file.ts`](../../features/files/validators/file.ts) |
+| Upload middleware | [`src/shared/middleware/upload.ts`](../../shared/middleware/upload.ts) |
+| Image helpers | [`src/shared/utils/imageBundle.ts`](../../shared/utils/imageBundle.ts) |
+| Storage service | [`src/shared/services/storageService.ts`](../../shared/services/storageService.ts) |
+| Asset repository | [`src/features/assets/repositories/assetRepository.ts`](../../features/assets/repositories/assetRepository.ts) |
+| License repository | [`src/features/softwareLicenses/repositories/softwareLicenseRepository.ts`](../../features/softwareLicenses/repositories/softwareLicenseRepository.ts) |
+| Optimistic locking | [`src/shared/utils/optimisticLocking.ts`](../../shared/utils/optimisticLocking.ts) |
 | Storage reference | [`STORAGE_MODULE.md`](STORAGE_MODULE.md) |

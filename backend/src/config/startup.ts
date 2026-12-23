@@ -11,18 +11,18 @@ import { config } from "./index.js";
 import {
   initializeRealtime,
   shutdownRealtime,
-} from "../services/realtime/service.js";
+} from "../features/realtime/services/service.js";
 import {
   initializeOverdueLoanCron,
   shutdownOverdueLoanCron,
-} from "../services/assetLoanOverdueCronService.js";
+} from "../features/assetLoans/services/assetLoanOverdueCronService.js";
 import {
   initializeActivityLogPruneCron,
   shutdownActivityLogPruneCron,
-} from "../services/activityLogPruneCronService.js";
-import { logger } from "../utils/logger.js";
-import { runWithRetry } from "../utils/retry.js";
-import { isRetryableDatabaseError } from "../utils/databaseRetryPolicy.js";
+} from "../features/activityLog/services/activityLogPruneCronService.js";
+import { logger } from "../shared/utils/logger.js";
+import { runWithRetry } from "../shared/utils/retry.js";
+import { isRetryableDatabaseError } from "../shared/utils/databaseRetryPolicy.js";
 
 const performDatabaseInitialization = async () => {
   // Health check to confirm API connectivity and key validity.
