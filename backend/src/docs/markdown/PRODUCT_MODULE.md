@@ -254,8 +254,8 @@ Asset validation checks the product's type and location.
 
 ## 9. Tests
 
-- `test/unit/services/product.service.test.ts`
-- `test/integration/routes/assets.routes.test.ts`
+- `src/features/products/tests/product.service.test.ts`
+- `src/features/assets/tests/assets.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -275,15 +275,15 @@ Route tests verify nested and item routes, permissions, validation, and response
 
 | Layer | File |
 |---|---|
-| Collection route | [`src/routes/assetTypeProducts.ts`](../../routes/assetTypeProducts.ts) |
-| Item route | [`src/routes/products.ts`](../../routes/products.ts) |
-| Controller | [`src/controllers/productController.ts`](../../controllers/productController.ts) |
-| Service | [`src/services/productService.ts`](../../services/productService.ts) |
-| Repository | [`src/repositories/productRepository.ts`](../../repositories/productRepository.ts) |
-| Model | [`src/models/productModel.ts`](../../models/productModel.ts) |
-| Validator | [`src/validators/product.ts`](../../validators/product.ts) |
-| Parent repository | [`src/repositories/assetTypeRepository.ts`](../../repositories/assetTypeRepository.ts) |
-| Update mapper | [`src/services/updateHelpers.ts`](../../services/updateHelpers.ts) |
-| Optimistic locking | [`src/utils/optimisticLocking.ts`](../../utils/optimisticLocking.ts) |
+| Collection route | [`src/features/products/routes/assetTypeProducts.ts`](../../features/products/routes/assetTypeProducts.ts) |
+| Item route | [`src/features/products/routes/products.ts`](../../features/products/routes/products.ts) |
+| Controller | [`src/features/products/controllers/productController.ts`](../../features/products/controllers/productController.ts) |
+| Service | [`src/features/products/services/productService.ts`](../../features/products/services/productService.ts) |
+| Repository | [`src/features/products/repositories/productRepository.ts`](../../features/products/repositories/productRepository.ts) |
+| Model | [`src/features/products/models/productModel.ts`](../../features/products/models/productModel.ts) |
+| Validator | [`src/features/products/validators/product.ts`](../../features/products/validators/product.ts) |
+| Parent repository | [`src/features/assetTypes/repositories/assetTypeRepository.ts`](../../features/assetTypes/repositories/assetTypeRepository.ts) |
+| Update mapper | [`src/shared/services/updateHelpers.ts`](../../shared/services/updateHelpers.ts) |
+| Optimistic locking | [`src/shared/utils/optimisticLocking.ts`](../../shared/utils/optimisticLocking.ts) |
 | Parent reference | [`ASSET_TYPE_MODULE.md`](ASSET_TYPE_MODULE.md) |
 | Asset reference | [`ASSET_MODULE.md`](ASSET_MODULE.md) |

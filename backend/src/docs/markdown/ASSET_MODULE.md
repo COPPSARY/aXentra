@@ -421,9 +421,9 @@ assignments[]
 
 ## 9. Tests
 
-- `test/unit/services/assets.service.test.ts`
-- `test/integration/routes/assets.routes.test.ts`
-- `test/unit/services/storage.service.test.ts`
+- `src/features/assets/tests/assets.service.test.ts`
+- `src/features/assets/tests/assets.routes.test.ts`
+- `src/shared/tests/storage.service.test.ts`
 
 The asset service tests cover these cases:
 
@@ -444,19 +444,19 @@ Route tests cover authentication, permission checks, multipart input, validation
 
 | Layer | File |
 |---|---|
-| Parent route | [`src/routes/assetRouter.ts`](../../routes/assetRouter.ts) |
-| Asset routes | [`src/routes/assets.ts`](../../routes/assets.ts) |
-| Controller | [`src/controllers/assetController.ts`](../../controllers/assetController.ts) |
-| Service | [`src/services/assetService.ts`](../../services/assetService.ts) |
-| Repository | [`src/repositories/assetRepository.ts`](../../repositories/assetRepository.ts) |
-| Model | [`src/models/assetModel.ts`](../../models/assetModel.ts) |
-| Validator | [`src/validators/asset.ts`](../../validators/asset.ts) |
-| Upload middleware | [`src/middleware/upload.ts`](../../middleware/upload.ts) |
-| Image utility | [`src/utils/imageBundle.ts`](../../utils/imageBundle.ts) |
-| Storage service | [`src/services/storageService.ts`](../../services/storageService.ts) |
-| Validation utility | [`src/utils/assetValidation.ts`](../../utils/assetValidation.ts) |
-| Loan item repository | [`src/repositories/assetLoanItemRepository.ts`](../../repositories/assetLoanItemRepository.ts) |
-| License assignment repository | [`src/repositories/licenseLinkAssetRepository.ts`](../../repositories/licenseLinkAssetRepository.ts) |
+| Parent route | [`src/features/assets/routes/assetRouter.ts`](../../features/assets/routes/assetRouter.ts) |
+| Asset routes | [`src/features/assets/routes/assets.ts`](../../features/assets/routes/assets.ts) |
+| Controller | [`src/features/assets/controllers/assetController.ts`](../../features/assets/controllers/assetController.ts) |
+| Service | [`src/features/assets/services/assetService.ts`](../../features/assets/services/assetService.ts) |
+| Repository | [`src/features/assets/repositories/assetRepository.ts`](../../features/assets/repositories/assetRepository.ts) |
+| Model | [`src/features/assets/models/assetModel.ts`](../../features/assets/models/assetModel.ts) |
+| Validator | [`src/features/assets/validators/asset.ts`](../../features/assets/validators/asset.ts) |
+| Upload middleware | [`src/shared/middleware/upload.ts`](../../shared/middleware/upload.ts) |
+| Image utility | [`src/shared/utils/imageBundle.ts`](../../shared/utils/imageBundle.ts) |
+| Storage service | [`src/shared/services/storageService.ts`](../../shared/services/storageService.ts) |
+| Validation utility | [`src/shared/utils/assetValidation.ts`](../../shared/utils/assetValidation.ts) |
+| Loan item repository | [`src/features/assetLoans/repositories/assetLoanItemRepository.ts`](../../features/assetLoans/repositories/assetLoanItemRepository.ts) |
+| License assignment repository | [`src/features/softwareLicenses/repositories/licenseLinkAssetRepository.ts`](../../features/softwareLicenses/repositories/licenseLinkAssetRepository.ts) |
 | Scope reference | [`LOCATION_SCOPE_MODULE.md`](LOCATION_SCOPE_MODULE.md) |
 | Specification reference | [`ASSET_SPECIFICATION_VALUE_MODULE.md`](ASSET_SPECIFICATION_VALUE_MODULE.md) |
 | File reference | [`FILE_MODULE.md`](FILE_MODULE.md) |

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { config } from "./index.js";
-import { logger } from "../utils/logger.js";
-import { createRetryingFetch } from "../utils/retryingFetch.js";
+import { logger } from "../shared/utils/logger.js";
+import { createRetryingFetch } from "../shared/utils/retryingFetch.js";
 
 const supabaseUrl = config.supabase.url;
 const supabaseKey = config.supabase.serviceRoleKey || config.supabase.anonKey;

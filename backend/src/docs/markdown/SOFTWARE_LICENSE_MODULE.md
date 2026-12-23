@@ -339,7 +339,7 @@ license in scope:
 - The licenses in `GET /api/assets/{assetId}/licenses`
 - The licenses in `GET /api/files/{fileId}` and in the file assignment response
 
-`withoutLicenseKey` in `src/utils/licenseResponse.ts` removes the key.
+`withoutLicenseKey` in `src/features/softwareLicenses/utils/licenseResponse.ts` removes the key.
 Use it in any new response that returns licenses as part of something else.
 
 The activity log never records a key.
@@ -416,9 +416,9 @@ Assignment responses use standard pagination and `assignments[]`.
 
 ## 9. Tests
 
-- `test/unit/services/softwareLicense.service.test.ts`
-- `test/unit/models/licenseLinkAsset.model.test.ts`
-- `test/integration/routes/softwareLicenses.routes.test.ts`
+- `src/features/softwareLicenses/tests/softwareLicense.service.test.ts`
+- `src/features/softwareLicenses/tests/licenseLinkAsset.model.test.ts`
+- `src/features/softwareLicenses/tests/softwareLicenses.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -436,9 +436,9 @@ The service tests cover these cases:
 
 Related tests check the other responses that embed licenses:
 
-- `test/unit/utils/licenseResponse.test.ts`
-- `test/unit/services/assets.licenses.service.test.ts`
-- `test/unit/services/file.service.test.ts`
+- `src/features/softwareLicenses/tests/licenseResponse.test.ts`
+- `src/features/assets/tests/assets.licenses.service.test.ts`
+- `src/features/files/tests/file.service.test.ts`
 
 The model tests verify assignment row mapping.
 Route tests verify authentication, permissions, multipart validation, and status codes.
@@ -447,17 +447,17 @@ Route tests verify authentication, permissions, multipart validation, and status
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/softwareLicenses.ts`](../../routes/softwareLicenses.ts) |
-| Controller | [`src/controllers/softwareLicenseController.ts`](../../controllers/softwareLicenseController.ts) |
-| Service | [`src/services/softwareLicenseService.ts`](../../services/softwareLicenseService.ts) |
-| License repository | [`src/repositories/softwareLicenseRepository.ts`](../../repositories/softwareLicenseRepository.ts) |
-| Assignment repository | [`src/repositories/licenseLinkAssetRepository.ts`](../../repositories/licenseLinkAssetRepository.ts) |
-| License model | [`src/models/softwareLicenseModel.ts`](../../models/softwareLicenseModel.ts) |
-| Assignment model | [`src/models/licenseLinkAssetModel.ts`](../../models/licenseLinkAssetModel.ts) |
-| Validator | [`src/validators/softwareLicense.ts`](../../validators/softwareLicense.ts) |
-| Asset repository | [`src/repositories/assetRepository.ts`](../../repositories/assetRepository.ts) |
-| File repository | [`src/repositories/fileRepository.ts`](../../repositories/fileRepository.ts) |
-| Storage service | [`src/services/storageService.ts`](../../services/storageService.ts) |
-| Image helpers | [`src/utils/imageBundle.ts`](../../utils/imageBundle.ts) |
-| Constants | [`src/utils/constants.ts`](../../utils/constants.ts) |
+| Route | [`src/features/softwareLicenses/routes/softwareLicenses.ts`](../../features/softwareLicenses/routes/softwareLicenses.ts) |
+| Controller | [`src/features/softwareLicenses/controllers/softwareLicenseController.ts`](../../features/softwareLicenses/controllers/softwareLicenseController.ts) |
+| Service | [`src/features/softwareLicenses/services/softwareLicenseService.ts`](../../features/softwareLicenses/services/softwareLicenseService.ts) |
+| License repository | [`src/features/softwareLicenses/repositories/softwareLicenseRepository.ts`](../../features/softwareLicenses/repositories/softwareLicenseRepository.ts) |
+| Assignment repository | [`src/features/softwareLicenses/repositories/licenseLinkAssetRepository.ts`](../../features/softwareLicenses/repositories/licenseLinkAssetRepository.ts) |
+| License model | [`src/features/softwareLicenses/models/softwareLicenseModel.ts`](../../features/softwareLicenses/models/softwareLicenseModel.ts) |
+| Assignment model | [`src/features/softwareLicenses/models/licenseLinkAssetModel.ts`](../../features/softwareLicenses/models/licenseLinkAssetModel.ts) |
+| Validator | [`src/features/softwareLicenses/validators/softwareLicense.ts`](../../features/softwareLicenses/validators/softwareLicense.ts) |
+| Asset repository | [`src/features/assets/repositories/assetRepository.ts`](../../features/assets/repositories/assetRepository.ts) |
+| File repository | [`src/features/files/repositories/fileRepository.ts`](../../features/files/repositories/fileRepository.ts) |
+| Storage service | [`src/shared/services/storageService.ts`](../../shared/services/storageService.ts) |
+| Image helpers | [`src/shared/utils/imageBundle.ts`](../../shared/utils/imageBundle.ts) |
+| Constants | [`src/shared/utils/constants.ts`](../../shared/utils/constants.ts) |
 | Storage reference | [`STORAGE_MODULE.md`](STORAGE_MODULE.md) |

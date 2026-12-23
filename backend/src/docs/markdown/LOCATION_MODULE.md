@@ -290,8 +290,8 @@ The repository adds operation context to database errors.
 
 ## 9. Tests
 
-- `test/unit/services/location.service.test.ts`
-- `test/integration/routes/locations.routes.test.ts`
+- `src/features/locations/tests/location.service.test.ts`
+- `src/features/locations/tests/locations.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -313,13 +313,13 @@ The delete route tests require a name in the body.
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/locations.ts`](../../routes/locations.ts) |
-| Controller | [`src/controllers/locationController.ts`](../../controllers/locationController.ts) |
-| Service | [`src/services/locationService.ts`](../../services/locationService.ts) |
-| Repository | [`src/repositories/locationRepository.ts`](../../repositories/locationRepository.ts) |
-| Model | [`src/models/locationModel.ts`](../../models/locationModel.ts) |
-| Validator | [`src/validators/location.ts`](../../validators/location.ts) |
-| Location scope | [`src/utils/locationScope.ts`](../../utils/locationScope.ts) |
-| Pagination | [`src/utils/pagination.ts`](../../utils/pagination.ts) |
-| Optimistic locking | [`src/utils/optimisticLocking.ts`](../../utils/optimisticLocking.ts) |
+| Route | [`src/features/locations/routes/locations.ts`](../../features/locations/routes/locations.ts) |
+| Controller | [`src/features/locations/controllers/locationController.ts`](../../features/locations/controllers/locationController.ts) |
+| Service | [`src/features/locations/services/locationService.ts`](../../features/locations/services/locationService.ts) |
+| Repository | [`src/features/locations/repositories/locationRepository.ts`](../../features/locations/repositories/locationRepository.ts) |
+| Model | [`src/features/locations/models/locationModel.ts`](../../features/locations/models/locationModel.ts) |
+| Validator | [`src/features/locations/validators/location.ts`](../../features/locations/validators/location.ts) |
+| Location scope | [`src/shared/utils/locationScope.ts`](../../shared/utils/locationScope.ts) |
+| Pagination | [`src/shared/utils/pagination.ts`](../../shared/utils/pagination.ts) |
+| Optimistic locking | [`src/shared/utils/optimisticLocking.ts`](../../shared/utils/optimisticLocking.ts) |
 | Scope reference | [`LOCATION_SCOPE_MODULE.md`](LOCATION_SCOPE_MODULE.md) |

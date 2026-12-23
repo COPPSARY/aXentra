@@ -94,7 +94,7 @@ npm test
 ```
 
 The package has no lint command.
-Run `npm run typecheck` to check types in `src/` and `test/`.
+Run `npm run typecheck` to check types in `src/`, tests included.
 Run `npm run build` to compile to `dist/`; `npm start` runs the compiled output.
 
 ## 3. System architecture
@@ -135,16 +135,16 @@ Real-time services use the Supabase Realtime client directly.
 | `src/config/startup.ts` | Starts database, storage, real-time, and scheduled services |
 | `src/config/supabase.ts` | Creates the Supabase client |
 | `src/config/rbac.ts` | Defines roles and permissions |
-| `src/routes/` | Defines URL paths and middleware |
-| `src/controllers/` | Converts HTTP data to service arguments |
-| `src/services/` | Applies business rules |
-| `src/repositories/` | Reads and writes database tables |
-| `src/models/` | Maps database rows |
-| `src/validators/` | Defines Joi request schemas |
-| `src/middleware/` | Applies shared HTTP controls |
+| `src/features/<feature>/routes/` | Defines URL paths and middleware |
+| `src/features/<feature>/controllers/` | Converts HTTP data to service arguments |
+| `src/features/<feature>/services/` | Applies business rules |
+| `src/features/<feature>/repositories/` | Reads and writes database tables |
+| `src/features/<feature>/models/` | Maps database rows |
+| `src/features/<feature>/validators/` | Defines Joi request schemas |
+| `src/features/<feature>/tests/` | Contains the feature's unit and route tests |
+| `src/shared/middleware/` | Applies shared HTTP controls |
+| `src/shared/` | Holds utils, types, and helpers used across features |
 | `src/docs/swagger/` | Defines the OpenAPI contract |
-| `test/unit/` | Contains isolated tests |
-| `test/integration/routes/` | Contains route tests |
 
 ## 5. Request lifecycle
 
@@ -242,8 +242,8 @@ Read [Authentication Module](AUTHENTICATION_MODULE.md) for the token lifecycle.
 Use these conventions in new code:
 
 - Write TypeScript. Keep `.js` in import paths (`from "./x.js"`); the compiler resolves them to the `.ts` files.
-- Type a service method's actor as `Actor` and its request body with the input interface exported next to the Joi schema in `src/validators/`.
-- Read the actor and uploaded files in controllers with `getActor(req)` and `getUploadedFiles(req)` from `src/middleware/requestContext.ts`.
+- Type a service method's actor as `Actor` and its request body with the input interface exported next to the Joi schema in the feature's `validators/` folder.
+- Read the actor and uploaded files in controllers with `getActor(req)` and `getUploadedFiles(req)` from `src/shared/middleware/requestContext.ts`.
 - Use two spaces for indentation.
 - Use semicolons.
 - Use double quotation marks in JavaScript.
@@ -276,14 +276,14 @@ Read all callers before you change a shared function.
 
 ### 8.2 Update the request schema
 
-Add body schemas to `src/validators/`.
+Add body schemas to the feature's `validators/` folder.
 Use `validate(schema)` for request bodies.
 Use `validateQuery(schema)` for query parameters.
 
 Joi removes unknown fields, and the middleware logs them once per route and field.
 A config switch, off by default, turns that into a `400`.
 Names in requests and responses are `camelCase`; database columns are `snake_case`.
-`test/unit/contract/naming.contract.test.ts` fails when a name is in the wrong style.
+`src/shared/tests/naming.contract.test.ts` fails when a name is in the wrong style.
 The middleware replaces the original request value.
 
 ### 8.3 Update the repository
@@ -370,7 +370,7 @@ Do not assume that a local SQL file exists in a fresh clone.
 Use a unit test for one service or helper:
 
 ```bash
-npx vitest run test/unit/services/assetLoan.service.test.ts
+npx vitest run src/features/assetLoans/tests/assetLoan.service.test.ts
 ```
 
 Use a route test for an HTTP contract:
@@ -479,18 +479,18 @@ Read these files before your first large change:
 2. [`src/app.ts`](../../app.ts)
 3. [`src/server.ts`](../../server.ts)
 4. [`src/config/index.ts`](../../config/index.ts)
-5. [`src/middleware/rbac.ts`](../../middleware/rbac.ts)
-6. [`src/utils/locationScope.ts`](../../utils/locationScope.ts)
-7. [`src/repositories/repositoryHelpers.ts`](../../repositories/repositoryHelpers.ts)
+5. [`src/shared/middleware/rbac.ts`](../../shared/middleware/rbac.ts)
+6. [`src/shared/utils/locationScope.ts`](../../shared/utils/locationScope.ts)
+7. [`src/shared/repositories/repositoryHelpers.ts`](../../shared/repositories/repositoryHelpers.ts)
 8. One complete route-to-repository flow
 9. [`AUTHENTICATION_MODULE.md`](AUTHENTICATION_MODULE.md)
 
 Use the asset module for the first complete flow:
 
 ```text
-src/routes/assets.ts
-→ src/controllers/assetController.ts
-→ src/services/assetService.ts
-→ src/repositories/assetRepository.ts
-→ src/models/assetModel.ts
+src/features/assets/routes/assets.ts
+→ src/features/assets/controllers/assetController.ts
+→ src/features/assets/services/assetService.ts
+→ src/features/assets/repositories/assetRepository.ts
+→ src/features/assets/models/assetModel.ts
 ```

@@ -380,8 +380,8 @@ five configured `gridSpecs`.
 
 ## 9. Tests
 
-- `test/unit/services/assetType.service.test.ts`
-- `test/integration/routes/assets.routes.test.ts`
+- `src/features/assetTypes/tests/assetType.service.test.ts`
+- `src/features/assets/tests/assets.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -405,17 +405,17 @@ The route tests cover authentication, permissions, validation, and route mountin
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/assetTypes.ts`](../../routes/assetTypes.ts) |
-| Controller | [`src/controllers/assetTypeController.ts`](../../controllers/assetTypeController.ts) |
-| Service | [`src/services/assetTypeService.ts`](../../services/assetTypeService.ts) |
-| Repository | [`src/repositories/assetTypeRepository.ts`](../../repositories/assetTypeRepository.ts) |
-| Model | [`src/models/assetTypeModel.ts`](../../models/assetTypeModel.ts) |
-| Validator | [`src/validators/assetType.ts`](../../validators/assetType.ts) |
-| Field repository | [`src/repositories/assetTypeFieldRepository.ts`](../../repositories/assetTypeFieldRepository.ts) |
-| Asset repository | [`src/repositories/assetRepository.ts`](../../repositories/assetRepository.ts) |
-| Asset service | [`src/services/assetService.ts`](../../services/assetService.ts) |
-| Key generator | [`src/utils/fieldKeyGenerator.ts`](../../utils/fieldKeyGenerator.ts) |
-| Status constants | [`src/utils/constants.ts`](../../utils/constants.ts) |
-| Pagination | [`src/utils/pagination.ts`](../../utils/pagination.ts) |
+| Route | [`src/features/assetTypes/routes/assetTypes.ts`](../../features/assetTypes/routes/assetTypes.ts) |
+| Controller | [`src/features/assetTypes/controllers/assetTypeController.ts`](../../features/assetTypes/controllers/assetTypeController.ts) |
+| Service | [`src/features/assetTypes/services/assetTypeService.ts`](../../features/assetTypes/services/assetTypeService.ts) |
+| Repository | [`src/features/assetTypes/repositories/assetTypeRepository.ts`](../../features/assetTypes/repositories/assetTypeRepository.ts) |
+| Model | [`src/features/assetTypes/models/assetTypeModel.ts`](../../features/assetTypes/models/assetTypeModel.ts) |
+| Validator | [`src/features/assetTypes/validators/assetType.ts`](../../features/assetTypes/validators/assetType.ts) |
+| Field repository | [`src/features/assetTypeFields/repositories/assetTypeFieldRepository.ts`](../../features/assetTypeFields/repositories/assetTypeFieldRepository.ts) |
+| Asset repository | [`src/features/assets/repositories/assetRepository.ts`](../../features/assets/repositories/assetRepository.ts) |
+| Asset service | [`src/features/assets/services/assetService.ts`](../../features/assets/services/assetService.ts) |
+| Key generator | [`src/features/assetTypeFields/utils/fieldKeyGenerator.ts`](../../features/assetTypeFields/utils/fieldKeyGenerator.ts) |
+| Status constants | [`src/shared/utils/constants.ts`](../../shared/utils/constants.ts) |
+| Pagination | [`src/shared/utils/pagination.ts`](../../shared/utils/pagination.ts) |
 | Scope reference | [`LOCATION_SCOPE_MODULE.md`](LOCATION_SCOPE_MODULE.md) |
 | Field reference | [`ASSET_TYPE_FIELD_MODULE.md`](ASSET_TYPE_FIELD_MODULE.md) |

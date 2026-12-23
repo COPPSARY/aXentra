@@ -340,7 +340,7 @@ The calculations skip those values.
 
 ## 9. Tests
 
-- `test/unit/services/dashboard.service.test.ts`
+- `src/features/dashboard/tests/dashboard.service.test.ts`
 
 The tests cover these cases:
 
@@ -364,16 +364,16 @@ The route uses the shared authentication and authorization pattern.
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/dashboard.ts`](../../routes/dashboard.ts) |
-| Controller | [`src/controllers/dashboardController.ts`](../../controllers/dashboardController.ts) |
-| Service | [`src/services/dashboardService.ts`](../../services/dashboardService.ts) |
-| Asset repository | [`src/repositories/assetRepository.ts`](../../repositories/assetRepository.ts) |
-| Asset-type repository | [`src/repositories/assetTypeRepository.ts`](../../repositories/assetTypeRepository.ts) |
-| Location repository | [`src/repositories/locationRepository.ts`](../../repositories/locationRepository.ts) |
-| User repository | [`src/repositories/userRepository.ts`](../../repositories/userRepository.ts) |
-| Loan repository | [`src/repositories/assetLoanRepository.ts`](../../repositories/assetLoanRepository.ts) |
-| Loan-item repository | [`src/repositories/assetLoanItemRepository.ts`](../../repositories/assetLoanItemRepository.ts) |
-| File repository | [`src/repositories/fileRepository.ts`](../../repositories/fileRepository.ts) |
-| License repository | [`src/repositories/softwareLicenseRepository.ts`](../../repositories/softwareLicenseRepository.ts) |
-| Scope utility | [`src/utils/locationScope.ts`](../../utils/locationScope.ts) |
-| Tests | [`test/unit/services/dashboard.service.test.ts`](../../../test/unit/services/dashboard.service.test.ts) |
+| Route | [`src/features/dashboard/routes/dashboard.ts`](../../features/dashboard/routes/dashboard.ts) |
+| Controller | [`src/features/dashboard/controllers/dashboardController.ts`](../../features/dashboard/controllers/dashboardController.ts) |
+| Service | [`src/features/dashboard/services/dashboardService.ts`](../../features/dashboard/services/dashboardService.ts) |
+| Asset repository | [`src/features/assets/repositories/assetRepository.ts`](../../features/assets/repositories/assetRepository.ts) |
+| Asset-type repository | [`src/features/assetTypes/repositories/assetTypeRepository.ts`](../../features/assetTypes/repositories/assetTypeRepository.ts) |
+| Location repository | [`src/features/locations/repositories/locationRepository.ts`](../../features/locations/repositories/locationRepository.ts) |
+| User repository | [`src/features/users/repositories/userRepository.ts`](../../features/users/repositories/userRepository.ts) |
+| Loan repository | [`src/features/assetLoans/repositories/assetLoanRepository.ts`](../../features/assetLoans/repositories/assetLoanRepository.ts) |
+| Loan-item repository | [`src/features/assetLoans/repositories/assetLoanItemRepository.ts`](../../features/assetLoans/repositories/assetLoanItemRepository.ts) |
+| File repository | [`src/features/files/repositories/fileRepository.ts`](../../features/files/repositories/fileRepository.ts) |
+| License repository | [`src/features/softwareLicenses/repositories/softwareLicenseRepository.ts`](../../features/softwareLicenses/repositories/softwareLicenseRepository.ts) |
+| Scope utility | [`src/shared/utils/locationScope.ts`](../../shared/utils/locationScope.ts) |
+| Tests | [`src/features/dashboard/tests/dashboard.service.test.ts`](../../features/dashboard/tests/dashboard.service.test.ts) |

@@ -5,7 +5,7 @@ import {
   initializeApplication,
   shutdownApplication,
 } from "./config/startup.js";
-import { logger } from "./utils/logger.js";
+import { logger } from "./shared/utils/logger.js";
 
 const FORCE_SHUTDOWN_TIMEOUT_MS = 10000;
 
