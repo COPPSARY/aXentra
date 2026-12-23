@@ -283,8 +283,8 @@ Dynamic asset filters resolve `fieldKey` to this identifier.
 
 ## 9. Tests
 
-- `test/unit/services/assetTypeField.service.test.ts`
-- `test/integration/routes/assets.routes.test.ts`
+- `src/features/assetTypeFields/tests/assetTypeField.service.test.ts`
+- `src/features/assets/tests/assets.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -304,15 +304,15 @@ The route tests verify nested routing, authentication, permission checks, and va
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/assetTypeFields.ts`](../../routes/assetTypeFields.ts) |
-| Controller | [`src/controllers/assetTypeFieldController.ts`](../../controllers/assetTypeFieldController.ts) |
-| Service | [`src/services/assetTypeFieldService.ts`](../../services/assetTypeFieldService.ts) |
-| Repository | [`src/repositories/assetTypeFieldRepository.ts`](../../repositories/assetTypeFieldRepository.ts) |
-| Model | [`src/models/assetTypeFieldModel.ts`](../../models/assetTypeFieldModel.ts) |
-| Validator | [`src/validators/assetTypeField.ts`](../../validators/assetTypeField.ts) |
-| Parent repository | [`src/repositories/assetTypeRepository.ts`](../../repositories/assetTypeRepository.ts) |
-| Key generator | [`src/utils/fieldKeyGenerator.ts`](../../utils/fieldKeyGenerator.ts) |
-| Update mapper | [`src/services/updateHelpers.ts`](../../services/updateHelpers.ts) |
-| Optimistic locking | [`src/utils/optimisticLocking.ts`](../../utils/optimisticLocking.ts) |
+| Route | [`src/features/assetTypeFields/routes/assetTypeFields.ts`](../../features/assetTypeFields/routes/assetTypeFields.ts) |
+| Controller | [`src/features/assetTypeFields/controllers/assetTypeFieldController.ts`](../../features/assetTypeFields/controllers/assetTypeFieldController.ts) |
+| Service | [`src/features/assetTypeFields/services/assetTypeFieldService.ts`](../../features/assetTypeFields/services/assetTypeFieldService.ts) |
+| Repository | [`src/features/assetTypeFields/repositories/assetTypeFieldRepository.ts`](../../features/assetTypeFields/repositories/assetTypeFieldRepository.ts) |
+| Model | [`src/features/assetTypeFields/models/assetTypeFieldModel.ts`](../../features/assetTypeFields/models/assetTypeFieldModel.ts) |
+| Validator | [`src/features/assetTypeFields/validators/assetTypeField.ts`](../../features/assetTypeFields/validators/assetTypeField.ts) |
+| Parent repository | [`src/features/assetTypes/repositories/assetTypeRepository.ts`](../../features/assetTypes/repositories/assetTypeRepository.ts) |
+| Key generator | [`src/features/assetTypeFields/utils/fieldKeyGenerator.ts`](../../features/assetTypeFields/utils/fieldKeyGenerator.ts) |
+| Update mapper | [`src/shared/services/updateHelpers.ts`](../../shared/services/updateHelpers.ts) |
+| Optimistic locking | [`src/shared/utils/optimisticLocking.ts`](../../shared/utils/optimisticLocking.ts) |
 | Parent reference | [`ASSET_TYPE_MODULE.md`](ASSET_TYPE_MODULE.md) |
 | Value reference | [`ASSET_SPECIFICATION_VALUE_MODULE.md`](ASSET_SPECIFICATION_VALUE_MODULE.md) |

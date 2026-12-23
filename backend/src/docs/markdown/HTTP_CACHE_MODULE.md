@@ -25,12 +25,12 @@ It does not create an Angular application cache.
 | File | Purpose |
 |---|---|
 | `src/app.ts` | Set `no-store` as the default API policy |
-| `src/middleware/rbac.ts` | Set the authenticated read policy after JWT validation |
-| `src/services/realtime/sseHub.ts` | Set the SSE cache policy |
-| `test/integration/routes/locations.routes.test.ts` | Test ETag revalidation and authenticated read headers |
-| `test/integration/routes/auth.routes.test.ts` | Test the authentication response policy |
-| `test/integration/routes/assetLoans.routes.test.ts` | Test the public response policy |
-| `test/unit/realtime/sseHub.test.ts` | Test the SSE cache policy |
+| `src/shared/middleware/rbac.ts` | Set the authenticated read policy after JWT validation |
+| `src/features/realtime/services/sseHub.ts` | Set the SSE cache policy |
+| `src/features/locations/tests/locations.routes.test.ts` | Test ETag revalidation and authenticated read headers |
+| `src/features/auth/tests/auth.routes.test.ts` | Test the authentication response policy |
+| `src/features/assetLoans/tests/assetLoans.routes.test.ts` | Test the public response policy |
+| `src/features/realtime/tests/sseHub.test.ts` | Test the SSE cache policy |
 
 ## 4. Response policies
 

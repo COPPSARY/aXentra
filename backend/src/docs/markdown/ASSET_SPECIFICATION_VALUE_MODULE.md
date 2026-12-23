@@ -269,8 +269,8 @@ See [Asset Type Module](ASSET_TYPE_MODULE.md).
 
 ## 9. Tests
 
-- `test/unit/services/assetSpecValue.service.test.ts`
-- `test/integration/routes/assets.routes.test.ts`
+- `src/features/assetSpecValues/tests/assetSpecValue.service.test.ts`
+- `src/features/assets/tests/assets.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -290,16 +290,16 @@ Route tests verify nested and item route mounting, permissions, and Joi validati
 
 | Layer | File |
 |---|---|
-| Collection routes | [`src/routes/assets.ts`](../../routes/assets.ts) |
-| Item routes | [`src/routes/assetSpecValues.ts`](../../routes/assetSpecValues.ts) |
-| Controller | [`src/controllers/assetSpecValueController.ts`](../../controllers/assetSpecValueController.ts) |
-| Service | [`src/services/assetSpecValueService.ts`](../../services/assetSpecValueService.ts) |
-| Repository | [`src/repositories/assetSpecValueRepository.ts`](../../repositories/assetSpecValueRepository.ts) |
-| Model | [`src/models/assetSpecValueModel.ts`](../../models/assetSpecValueModel.ts) |
-| Validator | [`src/validators/assetSpecValue.ts`](../../validators/assetSpecValue.ts) |
-| Asset service | [`src/services/assetService.ts`](../../services/assetService.ts) |
-| Field repository | [`src/repositories/assetTypeFieldRepository.ts`](../../repositories/assetTypeFieldRepository.ts) |
-| Value validation | [`src/utils/assetValidation.ts`](../../utils/assetValidation.ts) |
-| Optimistic locking | [`src/utils/optimisticLocking.ts`](../../utils/optimisticLocking.ts) |
+| Collection routes | [`src/features/assets/routes/assets.ts`](../../features/assets/routes/assets.ts) |
+| Item routes | [`src/features/assetSpecValues/routes/assetSpecValues.ts`](../../features/assetSpecValues/routes/assetSpecValues.ts) |
+| Controller | [`src/features/assetSpecValues/controllers/assetSpecValueController.ts`](../../features/assetSpecValues/controllers/assetSpecValueController.ts) |
+| Service | [`src/features/assetSpecValues/services/assetSpecValueService.ts`](../../features/assetSpecValues/services/assetSpecValueService.ts) |
+| Repository | [`src/features/assetSpecValues/repositories/assetSpecValueRepository.ts`](../../features/assetSpecValues/repositories/assetSpecValueRepository.ts) |
+| Model | [`src/features/assetSpecValues/models/assetSpecValueModel.ts`](../../features/assetSpecValues/models/assetSpecValueModel.ts) |
+| Validator | [`src/features/assetSpecValues/validators/assetSpecValue.ts`](../../features/assetSpecValues/validators/assetSpecValue.ts) |
+| Asset service | [`src/features/assets/services/assetService.ts`](../../features/assets/services/assetService.ts) |
+| Field repository | [`src/features/assetTypeFields/repositories/assetTypeFieldRepository.ts`](../../features/assetTypeFields/repositories/assetTypeFieldRepository.ts) |
+| Value validation | [`src/shared/utils/assetValidation.ts`](../../shared/utils/assetValidation.ts) |
+| Optimistic locking | [`src/shared/utils/optimisticLocking.ts`](../../shared/utils/optimisticLocking.ts) |
 | Asset reference | [`ASSET_MODULE.md`](ASSET_MODULE.md) |
 | Field reference | [`ASSET_TYPE_FIELD_MODULE.md`](ASSET_TYPE_FIELD_MODULE.md) |

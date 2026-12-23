@@ -512,8 +512,8 @@ Item arrays use ascending item identifier order.
 
 ## 9. Tests
 
-- `test/unit/services/assetLoan.service.test.ts`
-- `test/integration/routes/assetLoans.routes.test.ts`
+- `src/features/assetLoans/tests/assetLoan.service.test.ts`
+- `src/features/assetLoans/tests/assetLoans.routes.test.ts`
 
 The service tests cover these cases:
 
@@ -537,18 +537,18 @@ Route tests cover public-route order, authentication, permissions, validation, a
 
 | Layer | File |
 |---|---|
-| Route | [`src/routes/assetLoans.ts`](../../routes/assetLoans.ts) |
-| Controller | [`src/controllers/assetLoanController.ts`](../../controllers/assetLoanController.ts) |
-| Service | [`src/services/assetLoanService.ts`](../../services/assetLoanService.ts) |
-| Loan repository | [`src/repositories/assetLoanRepository.ts`](../../repositories/assetLoanRepository.ts) |
-| Item repository | [`src/repositories/assetLoanItemRepository.ts`](../../repositories/assetLoanItemRepository.ts) |
-| History repository | [`src/repositories/assetLoanExtensionHistoryRepository.ts`](../../repositories/assetLoanExtensionHistoryRepository.ts) |
-| Loan model | [`src/models/assetLoanModel.ts`](../../models/assetLoanModel.ts) |
-| Item model | [`src/models/assetLoanItemModel.ts`](../../models/assetLoanItemModel.ts) |
-| History model | [`src/models/assetLoanExtensionHistoryModel.ts`](../../models/assetLoanExtensionHistoryModel.ts) |
-| Validator | [`src/validators/assetLoan.ts`](../../validators/assetLoan.ts) |
-| Asset repository | [`src/repositories/assetRepository.ts`](../../repositories/assetRepository.ts) |
-| Profile repository | [`src/repositories/profileRepository.ts`](../../repositories/profileRepository.ts) |
-| Token utility | [`src/utils/crypto.ts`](../../utils/crypto.ts) |
-| Status constants | [`src/utils/constants.ts`](../../utils/constants.ts) |
+| Route | [`src/features/assetLoans/routes/assetLoans.ts`](../../features/assetLoans/routes/assetLoans.ts) |
+| Controller | [`src/features/assetLoans/controllers/assetLoanController.ts`](../../features/assetLoans/controllers/assetLoanController.ts) |
+| Service | [`src/features/assetLoans/services/assetLoanService.ts`](../../features/assetLoans/services/assetLoanService.ts) |
+| Loan repository | [`src/features/assetLoans/repositories/assetLoanRepository.ts`](../../features/assetLoans/repositories/assetLoanRepository.ts) |
+| Item repository | [`src/features/assetLoans/repositories/assetLoanItemRepository.ts`](../../features/assetLoans/repositories/assetLoanItemRepository.ts) |
+| History repository | [`src/features/assetLoans/repositories/assetLoanExtensionHistoryRepository.ts`](../../features/assetLoans/repositories/assetLoanExtensionHistoryRepository.ts) |
+| Loan model | [`src/features/assetLoans/models/assetLoanModel.ts`](../../features/assetLoans/models/assetLoanModel.ts) |
+| Item model | [`src/features/assetLoans/models/assetLoanItemModel.ts`](../../features/assetLoans/models/assetLoanItemModel.ts) |
+| History model | [`src/features/assetLoans/models/assetLoanExtensionHistoryModel.ts`](../../features/assetLoans/models/assetLoanExtensionHistoryModel.ts) |
+| Validator | [`src/features/assetLoans/validators/assetLoan.ts`](../../features/assetLoans/validators/assetLoan.ts) |
+| Asset repository | [`src/features/assets/repositories/assetRepository.ts`](../../features/assets/repositories/assetRepository.ts) |
+| Profile repository | [`src/features/profiles/repositories/profileRepository.ts`](../../features/profiles/repositories/profileRepository.ts) |
+| Token utility | [`src/shared/utils/crypto.ts`](../../shared/utils/crypto.ts) |
+| Status constants | [`src/shared/utils/constants.ts`](../../shared/utils/constants.ts) |
 | Scheduler reference | [`OVERDUE_LOAN_SCHEDULER_MODULE.md`](OVERDUE_LOAN_SCHEDULER_MODULE.md) |
