@@ -21,7 +21,8 @@
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/docs/swagger', 'dist/docs/swagger', { recursive: true })\"",
     "test:db": "vitest run --config vitest.db.config.ts",
     "migrate": "tsx src/cli/migrate.ts",
-    "migrate:status": "tsx src/cli/migrate.ts --status"
+    "migrate:status": "tsx src/cli/migrate.ts --status",
+    "test:e2e:server": "tsx src/shared/tests/helpers/e2eServer.ts"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "^12.1.0",

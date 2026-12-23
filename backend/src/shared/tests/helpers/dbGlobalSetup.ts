@@ -26,10 +26,19 @@ const createSupabaseRoles = async (client: pg.Client) => {
   `);
 };
 
-/** supabase-js calls `/rest/v1/...`; PostgREST serves the same API at its root. */
+/**
+ * supabase-js calls `/rest/v1/...`; PostgREST serves the same API at its root.
+ * There is no file storage: every bucket is reported as present and uploads fail.
+ */
 const startApiProxy = async () => {
   const target = new URL(DB_TEST_POSTGREST_URL);
   const server = http.createServer((req, res) => {
+    if (req.url?.startsWith("/storage/v1/")) {
+      const isBucketLookup = req.method === "GET" && req.url.startsWith("/storage/v1/bucket/");
+      res.writeHead(isBucketLookup ? 200 : 501, { "Content-Type": "application/json" });
+      res.end(isBucketLookup ? '{"id":"test","name":"test"}' : '{"message":"No storage in tests"}');
+      return;
+    }
     const upstream = http.request(
       {
         host: target.hostname,

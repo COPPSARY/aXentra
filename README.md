@@ -30,3 +30,13 @@ npm start
 
 Every pull request runs the type check, tests and build for both projects
 (`.github/workflows/ci.yml`).
+
+Browser tests live in `frontend/e2e/` and start the backend and frontend themselves.
+They need a local Postgres and PostgREST, set up as in the workflow file, and Google Chrome:
+
+```bash
+cd frontend
+npm run e2e
+```
+
+They always use a throwaway local database, never the project from your local configuration.

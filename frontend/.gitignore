@@ -45,3 +45,7 @@ Thumbs.db
 .env
 
 /docs
+
+# Browser tests
+/test-results
+/playwright-report
