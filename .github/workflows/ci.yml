@@ -19,6 +19,26 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: axentra_test
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      # The API layer Supabase puts in front of Postgres.
+      postgrest:
+        image: postgrest/postgrest:v16.8
+        env:
+          PGRST_DB_URI: postgres://postgres:postgres@postgres:5432/axentra_test
+          PGRST_DB_SCHEMAS: public
+          PGRST_DB_ANON_ROLE: anon
+          # Same value as DB_TEST_JWT_SECRET. It protects nothing but this throwaway database.
+          PGRST_JWT_SECRET: axentra-local-test-secret-32-characters
+        ports: ["55433:3000"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,6 +53,7 @@ jobs:
           # The tests never connect; the client only needs a valid URL at import.
           SUPABASE_URL: http://localhost:54321
           SUPABASE_KEY: dummy
+      - run: npm run test:db
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 

@@ -345,9 +345,8 @@ Test these controls when they apply:
 
 ## 9. Change database behavior
 
-The package has no automatic migration command.
-The local `migrations/` directory can contain SQL change files.
-The Git rules currently ignore SQL files.
+Run `npm run migrate:status` to list pending migrations and `npm run migrate` to apply them.
+The `migrations/` directory contains the full schema and the SQL change files.
 
 Coordinate each schema change with the database owner.
 Apply approved SQL to the correct Supabase environment.

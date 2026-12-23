@@ -58,6 +58,13 @@ export const connectDB = async () => {
     throw error;
   }
 
+  if (!config.supabase.serviceRoleKey) {
+    logger.warn(
+      "No Supabase service role key is configured. With Row Level Security enabled, " +
+        "queries return no rows and nobody can log in."
+    );
+  }
+
   try {
     await runWithRetry(performDatabaseInitialization, {
       ...config.database.startupRetry,

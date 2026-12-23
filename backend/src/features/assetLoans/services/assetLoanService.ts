@@ -40,9 +40,9 @@ import {
 import type { AssetLoanExtensionHistory } from "../models/assetLoanExtensionHistoryModel.js";
 import type { AssetLoanItem } from "../models/assetLoanItemModel.js";
 import type { AssetLoan } from "../models/assetLoanModel.js";
-import type { AssetLoanListFilters } from "../repositories/assetLoanRepository.js";
+import type { AssetLoanItemChange, AssetLoanListFilters } from "../repositories/assetLoanRepository.js";
 import type { RowUpdates } from "../../../shared/repositories/repositoryHelpers.js";
-import type { Actor, LocationScope } from "../../../shared/types/auth.js";
+import type { Actor } from "../../../shared/types/auth.js";
 import type {
   CreateAssetLoanInput,
   ListAssetLoansQuery,
@@ -59,17 +59,6 @@ export type DecoratedAssetLoan = AssetLoan & {
   effectiveStatus: AssetLoanStatus;
   extensionHistory?: AssetLoanExtensionHistory[];
 };
-
-/** The asset fields a loan changes, as they were before, for rollback. */
-interface AssetSnapshot {
-  assetId: number;
-  previous: {
-    status: AssetStatus;
-    loanable: boolean;
-    loanToProfileId: number | null;
-    version: number;
-  };
-}
 
 const LOAN_ITEM_TERMINAL_SET = new Set<AssetLoanItemStatus>(ASSET_LOAN_ITEM_TERMINAL_STATUSES);
 const OPEN_LOAN_STATUS_SET = new Set<AssetLoanStatus>(["Active", "Overdue"]);
@@ -430,76 +419,20 @@ export class AssetLoanService {
       "lenderUserId"
     );
 
-    let createdLoan: AssetLoan | null = null;
-    const createdItems: AssetLoanItem[] = [];
-    const mutatedAssetSnapshots: AssetSnapshot[] = [];
-
-    try {
-      createdLoan = await AssetLoanRepository.create({
+    const { loan, items } = await AssetLoanRepository.createWithItems(
+      {
         locationId,
         borrowerProfileId,
         lenderUserId,
         startLoanDate: payload.startLoanDate,
         endLoanDate: payload.endLoanDate,
-        returnDate: null,
         remark,
         status: AssetLoanService.deriveStoredOpenLoanStatus(payload.endLoanDate),
-        createdBy: actor.userId,
-        updatedBy: actor.userId,
-      });
-
-      const loanId = createdLoan.assetLoanId;
-      const insertedItems = await AssetLoanItemRepository.bulkInsert(
-        assetIds.map((assetId) => ({
-          assetLoanId: loanId,
-          locationId,
-          assetId,
-          itemStatus: "Loaned",
-          returnDate: null,
-          createdBy: actor.userId,
-          updatedBy: actor.userId,
-        }))
-      );
-      createdItems.push(...insertedItems);
-
-      for (const asset of assets) {
-        const derived = AssetLoanService.deriveAssetStateFromItem(
-          "Loaned",
-          borrowerProfileId
-        );
-        await AssetRepository.update(
-          asset.assetId,
-          {
-            status: derived.status,
-            loanable: derived.loanable,
-            loan_to_profile_id: derived.loanToProfileId,
-            updated_by: actor.userId,
-          },
-          asset.version,
-          locationScope
-        );
-        mutatedAssetSnapshots.push({
-          assetId: asset.assetId,
-          previous: {
-            status: asset.status,
-            loanable: asset.loanable,
-            loanToProfileId: asset.loanToProfileId,
-            version: asset.version,
-          },
-        });
-      }
-    } catch (error) {
-      await AssetLoanService.compensateCreate({
-        loan: createdLoan,
-        mutatedAssetSnapshots,
-        locationScope,
-        actor,
-      });
-      throw error;
-    }
-
-    // Set on the success path; any failure above rethrew after compensating.
-    const loan = createdLoan as AssetLoan;
+      },
+      assets,
+      actor.userId,
+      locationScope
+    );
 
     await ActivityLogService.record({
       entityType: "asset_loan",
@@ -511,56 +444,29 @@ export class AssetLoanService {
       actor,
       metadata: {
         borrowerProfileId: loan.borrowerProfileId,
-        itemCount: createdItems.length,
+        itemCount: items.length,
         endLoanDate: loan.endLoanDate,
       },
     });
 
-    return AssetLoanService.decorateAssetLoan(loan, createdItems);
+    return AssetLoanService.decorateAssetLoan(loan, items);
   }
 
-  static async compensateCreate({
-    loan,
-    mutatedAssetSnapshots,
-    locationScope,
-    actor,
-  }: {
-    loan: AssetLoan | null;
-    mutatedAssetSnapshots: AssetSnapshot[];
-    locationScope: LocationScope;
-    actor: Actor;
-  }) {
-    for (const snapshot of mutatedAssetSnapshots) {
-      try {
-        const fresh = await AssetRepository.findById(snapshot.assetId, locationScope);
-        if (!fresh) continue;
-        await AssetRepository.update(
-          snapshot.assetId,
-          {
-            status: snapshot.previous.status,
-            loanable: snapshot.previous.loanable,
-            loan_to_profile_id: snapshot.previous.loanToProfileId,
-            updated_by: actor.userId,
-          },
-          fresh.version,
-          locationScope
-        );
-      } catch {
-        // best-effort
-      }
-    }
-    if (loan) {
-      try {
-        await AssetLoanItemRepository.deleteByLoanId(loan.assetLoanId);
-      } catch {
-        // best-effort
-      }
-      try {
-        await AssetLoanRepository.deleteById(loan.assetLoanId);
-      } catch {
-        // best-effort
-      }
-    }
+  /** The change that moves an item to `itemStatus`, along with its asset. */
+  static buildItemChange(
+    item: AssetLoanItem,
+    itemStatus: AssetLoanItemStatus,
+    borrowerProfileId: number,
+    version = item.version
+  ): AssetLoanItemChange {
+    const derived = AssetLoanService.deriveAssetStateFromItem(itemStatus, borrowerProfileId);
+    return {
+      loanItemId: item.loanItemId,
+      version,
+      itemStatus,
+      assetStatus: derived.status,
+      assetLoanable: derived.loanable,
+    };
   }
 
   static async updateAssetLoan(assetLoanId: unknown, payload: UpdateAssetLoanInput, actor: Actor) {
@@ -583,8 +489,7 @@ export class AssetLoanService {
       );
     }
 
-    const updates: RowUpdates = { updated_by: actor.userId };
-    let createdExtensionHistory: AssetLoanExtensionHistory | null = null;
+    const updates: RowUpdates = {};
     const targetEndLoanDate = payload.endLoanDate ?? existing.endLoanDate;
     const targetStatus = AssetLoanService.deriveStoredOpenLoanStatus(targetEndLoanDate);
 
@@ -599,61 +504,36 @@ export class AssetLoanService {
       updates.status = targetStatus;
     }
 
-    try {
-      if (
-        payload.endLoanDate !== undefined
-        && payload.endLoanDate !== existing.endLoanDate
-      ) {
-        createdExtensionHistory = await AssetLoanExtensionHistoryRepository.create({
-          assetLoanId: normalizedId,
-          previousEndLoanDate: existing.endLoanDate,
-          newEndLoanDate: payload.endLoanDate,
-          createdBy: actor.userId,
-          updatedBy: actor.userId,
-        });
-      }
+    const extended =
+      payload.endLoanDate !== undefined && payload.endLoanDate !== existing.endLoanDate;
 
-      const updated = await AssetLoanRepository.update(
-        normalizedId,
-        updates,
-        expectedVersion,
-        locationScope
-      );
+    const { loan: updated, items } = await AssetLoanRepository.applyChanges({
+      assetLoanId: normalizedId,
+      expectedVersion,
+      loanUpdates: updates,
+      actorId: actor.userId,
+      locationScope,
+    });
+    const extensionHistory =
+      await AssetLoanExtensionHistoryRepository.listByLoanId(normalizedId);
 
-      const [items, extensionHistory] = await Promise.all([
-        AssetLoanItemRepository.listByLoanId(normalizedId),
-        AssetLoanExtensionHistoryRepository.listByLoanId(normalizedId),
-      ]);
+    await ActivityLogService.record({
+      entityType: "asset_loan",
+      entityId: updated.assetLoanId,
+      entityLabel: `Loan #${updated.assetLoanId}`,
+      action: "updated",
+      status: updated.status,
+      locationId: updated.locationId,
+      actor,
+      metadata: {
+        changedFields: changedFieldNames(updates),
+        extended,
+        previousEndLoanDate: extended ? existing.endLoanDate : undefined,
+        newEndLoanDate: extended ? updated.endLoanDate : undefined,
+      },
+    });
 
-      await ActivityLogService.record({
-        entityType: "asset_loan",
-        entityId: updated.assetLoanId,
-        entityLabel: `Loan #${updated.assetLoanId}`,
-        action: "updated",
-        status: updated.status,
-        locationId: updated.locationId,
-        actor,
-        metadata: {
-          changedFields: changedFieldNames(updates),
-          extended: Boolean(createdExtensionHistory),
-          previousEndLoanDate: createdExtensionHistory ? existing.endLoanDate : undefined,
-          newEndLoanDate: createdExtensionHistory ? updated.endLoanDate : undefined,
-        },
-      });
-
-      return AssetLoanService.decorateAssetLoan(updated, items, extensionHistory);
-    } catch (error) {
-      if (createdExtensionHistory?.assetLoanExtensionHistoryId) {
-        try {
-          await AssetLoanExtensionHistoryRepository.deleteById(
-            createdExtensionHistory.assetLoanExtensionHistoryId
-          );
-        } catch {
-          // best-effort
-        }
-      }
-      throw error;
-    }
+    return AssetLoanService.decorateAssetLoan(updated, items, extensionHistory);
   }
 
   static async createAssetLoanShare(assetLoanId: unknown, actor: Actor) {
@@ -801,48 +681,20 @@ export class AssetLoanService {
       "Asset not found"
     );
 
-    const today = todayIso();
-    const updatedItem = await AssetLoanItemRepository.update(
-      normalizedItemId,
-      {
-        item_status: payload.itemStatus,
-        return_date: today,
-        updated_by: actor.userId,
-      },
-      expectedVersion
-    );
-
-    try {
-      const derived = AssetLoanService.deriveAssetStateFromItem(
-        payload.itemStatus,
-        loan.borrowerProfileId
-      );
-      await AssetRepository.update(
-        asset.assetId,
-        {
-          status: derived.status,
-          loanable: derived.loanable,
-          loan_to_profile_id: derived.loanToProfileId,
-          updated_by: actor.userId,
-        },
-        asset.version,
-        locationScope
-      );
-    } catch (error) {
-      await AssetLoanItemRepository.update(
-        normalizedItemId,
-        {
-          item_status: item.itemStatus,
-          return_date: item.returnDate,
-          updated_by: actor.userId,
-        },
-        updatedItem.version
-      ).catch(() => {});
-      throw error;
-    }
-
-    const updatedLoan = await AssetLoanService.maybeRollupLoan(loan);
-    const items = await AssetLoanItemRepository.listByLoanId(normalizedLoanId);
+    const { loan: updatedLoan, items } = await AssetLoanRepository.applyChanges({
+      assetLoanId: normalizedLoanId,
+      items: [
+        AssetLoanService.buildItemChange(
+          item,
+          payload.itemStatus,
+          loan.borrowerProfileId,
+          expectedVersion
+        ),
+      ],
+      returnDate: todayIso(),
+      actorId: actor.userId,
+      locationScope,
+    });
 
     await ActivityLogService.record({
       entityType: "asset_loan",
@@ -857,37 +709,11 @@ export class AssetLoanService {
         assetId: asset.assetId,
         assetName: asset.assetName,
         previousItemStatus: item.itemStatus,
-        itemStatus: updatedItem.itemStatus,
+        itemStatus: payload.itemStatus,
       },
     });
 
     return AssetLoanService.decorateAssetLoan(updatedLoan, items);
-  }
-
-  static async maybeRollupLoan(loan: AssetLoan): Promise<AssetLoan> {
-    if (!AssetLoanService.isOpenLoanStatus(loan.status)) return loan;
-
-    const items = await AssetLoanItemRepository.listByLoanId(loan.assetLoanId);
-    const stillLoaned = items.some((item) => item.itemStatus === "Loaned");
-    if (stillLoaned) return loan;
-
-    // All items are terminal. If every item resolved as Cancelled the loan
-    // collapses to Cancelled; any other mix (Returned/Lost/Damaged with or
-    // without some Cancelled) means the loan did happen and resolves as
-    // Returned.
-    const everyCancelled =
-      items.length > 0 && items.every((item) => item.itemStatus === "Cancelled");
-    const finalStatus = everyCancelled ? "Cancelled" : "Returned";
-
-    return AssetLoanRepository.update(
-      loan.assetLoanId,
-      {
-        status: finalStatus,
-        return_date: todayIso(),
-        updated_by: loan.updatedBy,
-      },
-      loan.version
-    );
   }
 
   static async returnAssetLoan(assetLoanId: unknown, payload: VersionInput, actor: Actor) {
@@ -916,53 +742,17 @@ export class AssetLoanService {
     const loanedItems = items.filter((item) => item.itemStatus === "Loaned");
     const today = todayIso();
 
-    for (const item of loanedItems) {
-      const fresh = await AssetLoanItemRepository.findById(item.loanItemId);
-      if (!fresh || fresh.itemStatus !== "Loaned") continue;
-      const asset = await findOrThrow(
-        () => AssetRepository.findById(fresh.assetId, locationScope),
-        "Asset not found"
-      );
-
-      await AssetLoanItemRepository.update(
-        fresh.loanItemId,
-        {
-          item_status: "Returned",
-          return_date: today,
-          updated_by: actor.userId,
-        },
-        fresh.version
-      );
-
-      const derived = AssetLoanService.deriveAssetStateFromItem(
-        "Returned",
-        loan.borrowerProfileId
-      );
-      await AssetRepository.update(
-        asset.assetId,
-        {
-          status: derived.status,
-          loanable: derived.loanable,
-          loan_to_profile_id: derived.loanToProfileId,
-          updated_by: actor.userId,
-        },
-        asset.version,
-        locationScope
-      );
-    }
-
-    const closedLoan = await AssetLoanRepository.update(
-      normalizedId,
-      {
-        status: "Returned",
-        return_date: today,
-        updated_by: actor.userId,
-      },
+    const { loan: closedLoan, items: refreshedItems } = await AssetLoanRepository.applyChanges({
+      assetLoanId: normalizedId,
       expectedVersion,
-      locationScope
-    );
-
-    const refreshedItems = await AssetLoanItemRepository.listByLoanId(normalizedId);
+      loanUpdates: { status: "Returned", return_date: today },
+      items: loanedItems.map((item) =>
+        AssetLoanService.buildItemChange(item, "Returned", loan.borrowerProfileId)
+      ),
+      returnDate: today,
+      actorId: actor.userId,
+      locationScope,
+    });
 
     await ActivityLogService.record({
       entityType: "asset_loan",
@@ -1007,49 +797,17 @@ export class AssetLoanService {
     }
 
     const today = todayIso();
-    for (const item of items) {
-      const asset = await findOrThrow(
-        () => AssetRepository.findById(item.assetId, locationScope),
-        "Asset not found"
-      );
-      const derived = AssetLoanService.deriveAssetStateFromItem(
-        "Cancelled",
-        loan.borrowerProfileId
-      );
-      await AssetRepository.update(
-        asset.assetId,
-        {
-          status: derived.status,
-          loanable: derived.loanable,
-          loan_to_profile_id: derived.loanToProfileId,
-          updated_by: actor.userId,
-        },
-        asset.version,
-        locationScope
-      );
-      await AssetLoanItemRepository.update(
-        item.loanItemId,
-        {
-          item_status: "Cancelled",
-          return_date: today,
-          updated_by: actor.userId,
-        },
-        item.version
-      );
-    }
-
-    const cancelled = await AssetLoanRepository.update(
-      normalizedId,
-      {
-        status: "Cancelled",
-        return_date: today,
-        updated_by: actor.userId,
-      },
+    const { loan: cancelled, items: refreshedItems } = await AssetLoanRepository.applyChanges({
+      assetLoanId: normalizedId,
       expectedVersion,
-      locationScope
-    );
-
-    const refreshedItems = await AssetLoanItemRepository.listByLoanId(normalizedId);
+      loanUpdates: { status: "Cancelled", return_date: today },
+      items: items.map((item) =>
+        AssetLoanService.buildItemChange(item, "Cancelled", loan.borrowerProfileId)
+      ),
+      returnDate: today,
+      actorId: actor.userId,
+      locationScope,
+    });
 
     await ActivityLogService.record({
       entityType: "asset_loan",
@@ -1086,7 +844,7 @@ export class AssetLoanService {
       throw new ConflictError("Cannot delete an active loan; cancel or return it first");
     }
 
-    await AssetLoanItemRepository.deleteByLoanId(normalizedId);
+    // Items and extension history are removed with the loan (ON DELETE CASCADE).
     const deleted = await AssetLoanRepository.deleteById(normalizedId, locationScope);
 
     await ActivityLogService.record({

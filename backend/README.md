@@ -157,7 +157,18 @@ These aliases are also available:
 
 The package has no lint script.
 `npm start` runs `dist/server.js`, so run `npm run build` first.
-The package has no database migration command.
+### Database migrations
+
+| Command | Result |
+|---|---|
+| `npm run migrate:status` | List applied and pending migrations without changing anything |
+| `npm run migrate` | Apply every pending migration, and the full schema first on an empty database |
+
+Both need the direct Postgres connection string of the target database in the local configuration.
+Apply migrations before deploying a backend version that depends on them.
+
+The backend must connect with the service role key.
+Row Level Security closes every table to the public Supabase keys.
 
 ## API areas
 
