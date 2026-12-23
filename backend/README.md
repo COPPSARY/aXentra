@@ -88,7 +88,7 @@ PORT=5000
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 JWT_SECRET=use-a-long-random-secret
-FRONTEND_URL=http://localhost:5173
+FRONTEND_URL=http://localhost:4200
 ```
 
 You can use `SUPABASE_KEY` when a service-role key is not available.
