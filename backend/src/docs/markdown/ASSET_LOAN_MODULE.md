@@ -23,7 +23,7 @@ The public response exposes only limited loan data.
 - Create and disable a public share.
 - Return a limited shared-loan view.
 - Delete eligible closed loans.
-- Compensate selected failed multi-step writes.
+- Apply every multi-step write in one database transaction.
 
 ## 3. Routes
 
@@ -171,14 +171,11 @@ create request
 → require every asset in storage and loanable
 → require every asset in loan location
 → derive Active or Overdue status from end date
-→ create loan
-→ bulk-create Loaned items
-→ update each asset to Loaned
+→ in one transaction: create loan, create Loaned items, set each asset to Loaned
 → return decorated loan
 ```
 
-If a write fails, creation starts best-effort compensation.
-It restores changed assets and deletes created items and loan.
+If any write fails, or an asset changed since it was read, nothing is saved.
 
 ### General update flow
 
@@ -187,13 +184,10 @@ visible open loan and current version
 → normalize remark
 → validate changed end date
 → derive Active or Overdue status
-→ insert extension history when date changed
-→ update loan with optimistic locking
-→ load items and history
+→ in one transaction: check version, insert extension history when date changed, update loan
+→ load history
 → return decorated loan
 ```
-
-If the loan update fails, the service tries to delete the new history row.
 
 ### Item resolution flow
 
@@ -203,10 +197,8 @@ visible open loan
 → verify item belongs to loan
 → reject terminal item
 → get visible asset
-→ update item status and return date
-→ derive and update asset state
-→ compensate item when asset update fails
-→ close loan when no item remains Loaned
+→ derive asset state
+→ in one transaction: update item and asset, close loan when no item remains Loaned
 → return loan and items
 ```
 
@@ -215,11 +207,10 @@ visible open loan
 ```text
 visible open loan and current version
 → list items
-→ for each Loaned item
-→ set item Returned
-→ set asset In Storage and loanable
-→ clear borrower link
-→ set loan Returned and return date
+→ in one transaction:
+  set each Loaned item Returned
+  set its asset In Storage and loanable, and clear the borrower link
+  set loan Returned and return date
 → return loan and items
 ```
 
@@ -228,10 +219,10 @@ visible open loan and current version
 ```text
 visible open loan and current version
 → reject any terminal item
-→ for each item
-→ restore asset to In Storage
-→ set item Cancelled and return date
-→ set loan Cancelled and return date
+→ in one transaction:
+  restore each asset to In Storage
+  set each item Cancelled and return date
+  set loan Cancelled and return date
 → return loan and items
 ```
 
@@ -346,8 +337,7 @@ No actor can delete an open loan.
 An admin can delete a `Cancelled` loan only.
 A super admin can delete a `Cancelled` or `Returned` loan.
 
-Deletion removes loan items before the loan.
-The service does not explicitly remove extension history.
+The database removes loan items and extension history together with the loan.
 
 ### Share rules
 
@@ -365,18 +355,17 @@ The public lookup requires both a matching token and enabled flag.
 The share URL uses the first configured frontend origin.
 Its path is `/public/loan/<token>`.
 
-### Multi-step write limits
+### Transactions
 
-Loan creation, item resolution, return, and cancellation use multiple database calls.
-They do not use one database transaction.
+Two database functions perform the writes: `create_asset_loan` and `apply_asset_loan_changes`.
+The service decides what to change, and the function applies all of it or none of it.
 
-Creation has best-effort compensation.
-Item resolution compensates an item when the asset update fails.
+The functions lock the rows they change.
+A stale version, or an asset that is no longer available, returns `409` and saves nothing.
 
-Return and cancellation do not compensate earlier successful item updates.
-A later failure can leave a partial state.
+A loan closed before its start date gets its start date as the return date.
 
-Clients and operators must inspect the loan after such an error.
+The activity log entry is written after the transaction.
 
 ## 6. Access and location rules
 
@@ -514,6 +503,9 @@ Item arrays use ascending item identifier order.
 
 - `src/features/assetLoans/tests/assetLoan.service.test.ts`
 - `src/features/assetLoans/tests/assetLoans.routes.test.ts`
+- `src/features/assetLoans/tests/assetLoanTransactions.db.test.ts` (`npm run test:db`)
+
+The database tests cover all-or-nothing writes, concurrent requests, and loan rollup.
 
 The service tests cover these cases:
 
@@ -521,10 +513,9 @@ The service tests cover these cases:
 - Borrower and asset location checks
 - Asset availability
 - Stored and effective overdue status
-- Creation and compensation
-- Extension history and rollback
+- Creation in one call
+- Extension history
 - Item-to-asset transitions
-- Loan rollup
 - Return and cancellation
 - Admin and super-admin deletion
 - Share creation, disablement, and public mapping

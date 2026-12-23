@@ -1,6 +1,8 @@
 import { supabase } from "../../../config/supabase.js";
 import type { LocationScope } from "../../../shared/types/auth.js";
-import { AssetLoan, type AssetLoanProps } from "../models/assetLoanModel.js";
+import { AssetLoan, type AssetLoanProps, type AssetLoanRow } from "../models/assetLoanModel.js";
+import { AssetLoanItem, type AssetLoanItemRow } from "../models/assetLoanItemModel.js";
+import type { AssetLoanItemStatus, AssetStatus } from "../../../shared/utils/constants.js";
 import { getPaginationRange } from "../../../shared/utils/pagination.js";
 import { throwOptimisticLockConflict } from "../../../shared/utils/optimisticLocking.js";
 import {
@@ -21,6 +23,26 @@ export interface AssetLoanListFilters {
   /** Restrict to these loans. An empty array matches nothing. */
   assetLoanIds?: number[];
 }
+
+/** A loan together with all of its items, as the loan database functions return it. */
+interface AssetLoanWithItemsRow {
+  loan: AssetLoanRow;
+  items: AssetLoanItemRow[];
+}
+
+/** A new status for one loan item, and the state its asset takes with it. */
+export interface AssetLoanItemChange {
+  loanItemId: number;
+  version: number;
+  itemStatus: AssetLoanItemStatus;
+  assetStatus: AssetStatus;
+  assetLoanable: boolean;
+}
+
+const toLoanWithItems = (row: AssetLoanWithItemsRow) => ({
+  loan: AssetLoan.fromRow(row.loan),
+  items: row.items.map((item) => AssetLoanItem.fromRow(item)),
+});
 
 export class AssetLoanRepository {
   // Shared by listPaginated and countByStatus so a filter added in one place
@@ -143,16 +165,67 @@ export class AssetLoanRepository {
     return AssetLoan.fromRow(data);
   }
 
-  static async create(payload: AssetLoanProps) {
-    const newLoan = new AssetLoan(payload);
-    const { data, error } = await supabase
-      .from("asset_loan")
-      .insert(AssetLoan.toInsertRow(newLoan))
-      .select(SELECT_COLUMNS)
-      .single();
+  /** Creates a loan and its items and marks the assets as loaned, in one transaction. */
+  static async createWithItems(
+    payload: AssetLoanProps,
+    assets: readonly { assetId: number; version: number }[],
+    actorId: number,
+    locationScope: LocationScope
+  ) {
+    const { data, error } = await supabase.rpc("create_asset_loan", {
+      p_loan: AssetLoan.toInsertRow(new AssetLoan(payload)),
+      p_assets: assets.map(({ assetId, version }) => ({ asset_id: assetId, version })),
+      p_actor_id: actorId,
+      p_location_ids: locationScope,
+    });
 
     unwrapRepositoryError(error, "Failed to create asset loan");
-    return AssetLoan.fromRow(data);
+    // Supabase cannot infer a function's result; the function returns exactly this shape.
+    return toLoanWithItems(data as AssetLoanWithItemsRow);
+  }
+
+  /**
+   * Changes an open loan, its items and their assets in one transaction. The
+   * loan closes when no item is left on loan, and a changed end date is added
+   * to the extension history.
+   */
+  static async applyChanges({
+    assetLoanId,
+    expectedVersion = null,
+    loanUpdates = {},
+    items = [],
+    returnDate = null,
+    actorId,
+    locationScope,
+  }: {
+    assetLoanId: number;
+    /** The loan version the caller read. `null` skips the check. */
+    expectedVersion?: number | null;
+    loanUpdates?: RowUpdates;
+    items?: readonly AssetLoanItemChange[];
+    returnDate?: string | null;
+    actorId: number;
+    locationScope: LocationScope;
+  }) {
+    const { data, error } = await supabase.rpc("apply_asset_loan_changes", {
+      p_asset_loan_id: assetLoanId,
+      p_expected_version: expectedVersion,
+      p_loan_updates: loanUpdates,
+      p_items: items.map((item) => ({
+        loan_item_id: item.loanItemId,
+        version: item.version,
+        item_status: item.itemStatus,
+        asset_status: item.assetStatus,
+        asset_loanable: item.assetLoanable,
+      })),
+      p_return_date: returnDate,
+      p_actor_id: actorId,
+      p_location_ids: locationScope,
+    });
+
+    unwrapRepositoryError(error, "Failed to update asset loan");
+    // Supabase cannot infer a function's result; the function returns exactly this shape.
+    return toLoanWithItems(data as AssetLoanWithItemsRow);
   }
 
   static async findByShareToken(shareToken: string) {

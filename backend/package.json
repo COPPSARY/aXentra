@@ -18,7 +18,10 @@
     "test:routes": "vitest run routes.test",
     "test:auth": "vitest run src/features/auth/tests/auth.routes.test.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/docs/swagger', 'dist/docs/swagger', { recursive: true })\""
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/docs/swagger', 'dist/docs/swagger', { recursive: true })\"",
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "migrate": "tsx src/cli/migrate.ts",
+    "migrate:status": "tsx src/cli/migrate.ts --status"
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "^12.1.0",
@@ -36,6 +39,7 @@
     "multer": "^2.1.1",
     "node-cron": "^4.5.0",
     "nodemailer": "^11.1.0",
+    "pg": "^8.23.1",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
@@ -48,6 +52,7 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^20.19.43",
     "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
     "supertest": "^7.1.4",

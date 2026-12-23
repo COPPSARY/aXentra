@@ -18,7 +18,8 @@ vi.mock("../repositories/assetLoanRepository.js", () => ({
     countByStatus: vi.fn(),
     findById: vi.fn(),
     findByShareToken: vi.fn(),
-    create: vi.fn(),
+    createWithItems: vi.fn(),
+    applyChanges: vi.fn(),
     update: vi.fn(),
     deleteById: vi.fn(),
   },
@@ -29,9 +30,6 @@ vi.mock("../repositories/assetLoanItemRepository.js", () => ({
     listByLoanId: vi.fn(),
     listByLoanIds: vi.fn(),
     findById: vi.fn(),
-    bulkInsert: vi.fn(),
-    update: vi.fn(),
-    deleteByLoanId: vi.fn(),
     countByLoanIdAndStatus: vi.fn(),
     listByAssetId: vi.fn(),
     listLoanedByAssetId: vi.fn(),
@@ -41,8 +39,6 @@ vi.mock("../repositories/assetLoanItemRepository.js", () => ({
 vi.mock("../repositories/assetLoanExtensionHistoryRepository.js", () => ({
   AssetLoanExtensionHistoryRepository: {
     listByLoanId: vi.fn(),
-    create: vi.fn(),
-    deleteById: vi.fn(),
   },
 }));
 
@@ -50,7 +46,6 @@ vi.mock("../../assets/repositories/assetRepository.js", () => ({
   AssetRepository: {
     findById: vi.fn(),
     findByIds: vi.fn(),
-    update: vi.fn(),
   },
 }));
 
@@ -86,6 +81,8 @@ import { ProfileRepository } from "../../profiles/repositories/profileRepository
 import { LocationRepository } from "../../locations/repositories/locationRepository.js";
 import { UserRepository } from "../../users/repositories/userRepository.js";
 import { generateRandomToken } from "../../../shared/utils/crypto.js";
+import { ActivityLogService } from "../../activityLog/services/activityLogService.js";
+import { ConflictError } from "../../../shared/utils/AppError.js";
 import type { Actor } from "../../../shared/types/auth.js";
 import { partial, stub } from "../../../shared/tests/helpers/stub.js";
 import type { AssetLoan } from "../models/assetLoanModel.js";
@@ -405,7 +402,7 @@ describe("AssetLoanService.createAssetLoan", () => {
     vi.clearAllMocks();
   });
 
-  it("creates loan + items and mutates each asset to Loaned", async () => {
+  it("creates the loan, its items and the asset changes in one call", async () => {
     stub(ProfileRepository.findById).mockResolvedValue({
       profileId: 5,
       locationId: 1,
@@ -414,17 +411,18 @@ describe("AssetLoanService.createAssetLoan", () => {
       { assetId: 10, status: "In Storage", loanable: true, locationId: 1, version: 1 },
       { assetId: 11, status: "In Storage", loanable: true, locationId: 1, version: 1 },
     ]);
-    stub(AssetLoanRepository.create).mockResolvedValue({
-      assetLoanId: 99,
-      status: "Active",
-      endLoanDate: "2099-01-01",
-      version: 1,
+    stub(AssetLoanRepository.createWithItems).mockResolvedValue({
+      loan: {
+        assetLoanId: 99,
+        status: "Active",
+        endLoanDate: "2099-01-01",
+        version: 1,
+      },
+      items: [
+        { loanItemId: 1, assetId: 10, itemStatus: "Loaned" },
+        { loanItemId: 2, assetId: 11, itemStatus: "Loaned" },
+      ],
     });
-    stub(AssetLoanItemRepository.bulkInsert).mockResolvedValue([
-      { loanItemId: 1, assetId: 10, itemStatus: "Loaned" },
-      { loanItemId: 2, assetId: 11, itemStatus: "Loaned" },
-    ]);
-    stub(AssetRepository.update).mockResolvedValue({});
 
     const result = await AssetLoanService.createAssetLoan(
       {
@@ -437,17 +435,17 @@ describe("AssetLoanService.createAssetLoan", () => {
       admin
     );
 
-    expect(AssetLoanRepository.create).toHaveBeenCalledTimes(1);
-    expect(AssetLoanItemRepository.bulkInsert).toHaveBeenCalledTimes(1);
-    expect(AssetRepository.update).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(AssetLoanRepository.create).mock.calls[0][0].lenderUserId).toBe(admin.userId);
-    expect(vi.mocked(AssetRepository.update).mock.calls[0][1]).toMatchObject({
-      status: "Loaned",
-      loanable: false,
-      loan_to_profile_id: 5,
-    });
+    expect(AssetLoanRepository.createWithItems).toHaveBeenCalledTimes(1);
+    const [loan, assets, actorId, scope] = vi.mocked(AssetLoanRepository.createWithItems).mock
+      .calls[0];
+    expect(loan).toMatchObject({ lenderUserId: admin.userId, status: "Active" });
+    expect(assets).toEqual([
+      expect.objectContaining({ assetId: 10, version: 1 }),
+      expect.objectContaining({ assetId: 11, version: 1 }),
+    ]);
+    expect(actorId).toBe(admin.userId);
+    expect(scope).toEqual([1]);
     expect(result.assetLoanId).toBe(99);
-    expect(vi.mocked(AssetLoanRepository.create).mock.calls[0][0].status).toBe("Active");
     expect(result.items).toHaveLength(2);
   });
 
@@ -459,16 +457,17 @@ describe("AssetLoanService.createAssetLoan", () => {
     stub(AssetRepository.findByIds).mockResolvedValue([
       { assetId: 10, status: "In Storage", loanable: true, locationId: 1, version: 1 },
     ]);
-    stub(AssetLoanRepository.create).mockResolvedValue({
-      assetLoanId: 99,
-      status: "Active",
-      endLoanDate: "2099-01-01",
-      version: 1,
+    stub(AssetLoanRepository.createWithItems).mockResolvedValue({
+      loan: {
+        assetLoanId: 99,
+        status: "Active",
+        endLoanDate: "2099-01-01",
+        version: 1,
+      },
+      items: [
+        { loanItemId: 1, assetId: 10, itemStatus: "Loaned" },
+      ],
     });
-    stub(AssetLoanItemRepository.bulkInsert).mockResolvedValue([
-      { loanItemId: 1, assetId: 10, itemStatus: "Loaned" },
-    ]);
-    stub(AssetRepository.update).mockResolvedValue({});
 
     await AssetLoanService.createAssetLoan(
       {
@@ -482,7 +481,7 @@ describe("AssetLoanService.createAssetLoan", () => {
       admin
     );
 
-    expect(vi.mocked(AssetLoanRepository.create).mock.calls[0][0].lenderUserId).toBe(77);
+    expect(vi.mocked(AssetLoanRepository.createWithItems).mock.calls[0][0].lenderUserId).toBe(77);
   });
 
   it("creates a past-due loan with stored status Overdue", async () => {
@@ -493,16 +492,17 @@ describe("AssetLoanService.createAssetLoan", () => {
     stub(AssetRepository.findByIds).mockResolvedValue([
       { assetId: 10, status: "In Storage", loanable: true, locationId: 1, version: 1 },
     ]);
-    stub(AssetLoanRepository.create).mockResolvedValue({
-      assetLoanId: 100,
-      status: "Overdue",
-      endLoanDate: "2000-01-01",
-      version: 1,
+    stub(AssetLoanRepository.createWithItems).mockResolvedValue({
+      loan: {
+        assetLoanId: 100,
+        status: "Overdue",
+        endLoanDate: "2000-01-01",
+        version: 1,
+      },
+      items: [
+        { loanItemId: 1, assetId: 10, itemStatus: "Loaned" },
+      ],
     });
-    stub(AssetLoanItemRepository.bulkInsert).mockResolvedValue([
-      { loanItemId: 1, assetId: 10, itemStatus: "Loaned" },
-    ]);
-    stub(AssetRepository.update).mockResolvedValue({});
 
     await AssetLoanService.createAssetLoan(
       {
@@ -515,7 +515,7 @@ describe("AssetLoanService.createAssetLoan", () => {
       admin
     );
 
-    expect(vi.mocked(AssetLoanRepository.create).mock.calls[0][0].status).toBe("Overdue");
+    expect(vi.mocked(AssetLoanRepository.createWithItems).mock.calls[0][0].status).toBe("Overdue");
   });
 
   it("rejects when items contain a non-loanable asset", async () => {
@@ -540,7 +540,7 @@ describe("AssetLoanService.createAssetLoan", () => {
       )
     ).rejects.toThrow(/not available for loan/);
 
-    expect(AssetLoanRepository.create).not.toHaveBeenCalled();
+    expect(AssetLoanRepository.createWithItems).not.toHaveBeenCalled();
   });
 
   it("rejects when an asset location differs from the requested loan location", async () => {
@@ -566,35 +566,12 @@ describe("AssetLoanService.createAssetLoan", () => {
     ).rejects.toThrow(/does not belong to the requested loan location/);
   });
 
-  it("compensates when asset.update fails on the second item", async () => {
-    stub(ProfileRepository.findById).mockResolvedValue({
-      profileId: 5,
-      locationId: 1,
-    });
+  it("passes a database conflict on and records no activity", async () => {
+    stub(ProfileRepository.findById).mockResolvedValue({ profileId: 5, locationId: 1 });
     stub(AssetRepository.findByIds).mockResolvedValue([
       { assetId: 10, status: "In Storage", loanable: true, locationId: 1, version: 1 },
-      { assetId: 11, status: "In Storage", loanable: true, locationId: 1, version: 1 },
     ]);
-    stub(AssetLoanRepository.create).mockResolvedValue({
-      assetLoanId: 99,
-      status: "Active",
-      endLoanDate: "2099-01-01",
-      version: 1,
-    });
-    stub(AssetLoanItemRepository.bulkInsert).mockResolvedValue([
-      { loanItemId: 1, assetId: 10 },
-      { loanItemId: 2, assetId: 11 },
-    ]);
-    stub(AssetRepository.update)
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error("boom"));
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 10,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
-    });
+    stub(AssetLoanRepository.createWithItems).mockRejectedValue(new ConflictError("stale"));
 
     await expect(
       AssetLoanService.createAssetLoan(
@@ -603,15 +580,13 @@ describe("AssetLoanService.createAssetLoan", () => {
           borrowerProfileId: 5,
           startLoanDate: "2026-05-29",
           endLoanDate: "2099-01-01",
-          items: [{ assetId: 10 }, { assetId: 11 }],
+          items: [{ assetId: 10 }],
         },
         admin
       )
-    ).rejects.toThrow();
+    ).rejects.toThrow("stale");
 
-    expect(AssetLoanItemRepository.deleteByLoanId).toHaveBeenCalledWith(99);
-    expect(AssetLoanRepository.deleteById).toHaveBeenCalled();
-    expect(vi.mocked(AssetLoanRepository.deleteById).mock.calls[0][0]).toBe(99);
+    expect(ActivityLogService.record).not.toHaveBeenCalled();
   });
 });
 
@@ -620,7 +595,10 @@ describe("AssetLoanService.updateAssetLoan", () => {
     vi.clearAllMocks();
   });
 
-  it("writes extension history when endLoanDate changes", async () => {
+  const recordedMetadata = () =>
+    vi.mocked(ActivityLogService.record).mock.calls[0][0].metadata;
+
+  it("extends the loan when endLoanDate changes", async () => {
     stub(AssetLoanRepository.findById).mockResolvedValue({
       assetLoanId: 7,
       status: "Overdue",
@@ -628,16 +606,15 @@ describe("AssetLoanService.updateAssetLoan", () => {
       endLoanDate: "2026-06-10",
       version: 1,
     });
-    stub(AssetLoanExtensionHistoryRepository.create).mockResolvedValue({
-      assetLoanExtensionHistoryId: 3,
+    stub(AssetLoanRepository.applyChanges).mockResolvedValue({
+      loan: {
+        assetLoanId: 7,
+        status: "Active",
+        endLoanDate: "2099-06-15",
+        version: 2,
+      },
+      items: [],
     });
-    stub(AssetLoanRepository.update).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Active",
-      endLoanDate: "2099-06-15",
-      version: 2,
-    });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([]);
     stub(AssetLoanExtensionHistoryRepository.listByLoanId).mockResolvedValue([
       {
         assetLoanExtensionHistoryId: 3,
@@ -653,26 +630,22 @@ describe("AssetLoanService.updateAssetLoan", () => {
       admin
     );
 
-    expect(AssetLoanExtensionHistoryRepository.create).toHaveBeenCalledWith({
+    expect(AssetLoanRepository.applyChanges).toHaveBeenCalledWith({
       assetLoanId: 7,
+      expectedVersion: 1,
+      loanUpdates: { end_loan_date: "2099-06-15", status: "Active" },
+      actorId: 2,
+      locationScope: [1],
+    });
+    expect(recordedMetadata()).toMatchObject({
+      extended: true,
       previousEndLoanDate: "2026-06-10",
       newEndLoanDate: "2099-06-15",
-      createdBy: 2,
-      updatedBy: 2,
     });
-    expect(AssetLoanRepository.update).toHaveBeenCalledWith(
-      7,
-      expect.objectContaining({
-        end_loan_date: "2099-06-15",
-        status: "Active",
-      }),
-      1,
-      expect.anything()
-    );
     expect(result.extensionHistory).toHaveLength(1);
   });
 
-  it("does not write extension history when only remark changes", async () => {
+  it("does not count as an extension when only remark changes", async () => {
     stub(AssetLoanRepository.findById).mockResolvedValue({
       assetLoanId: 7,
       status: "Active",
@@ -680,13 +653,15 @@ describe("AssetLoanService.updateAssetLoan", () => {
       endLoanDate: "2026-06-10",
       version: 1,
     });
-    stub(AssetLoanRepository.update).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Active",
-      endLoanDate: "2026-06-10",
-      version: 2,
+    stub(AssetLoanRepository.applyChanges).mockResolvedValue({
+      loan: {
+        assetLoanId: 7,
+        status: "Active",
+        endLoanDate: "2026-06-10",
+        version: 2,
+      },
+      items: [],
     });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([]);
     stub(AssetLoanExtensionHistoryRepository.listByLoanId).mockResolvedValue([]);
 
     await AssetLoanService.updateAssetLoan(
@@ -695,10 +670,10 @@ describe("AssetLoanService.updateAssetLoan", () => {
       admin
     );
 
-    expect(AssetLoanExtensionHistoryRepository.create).not.toHaveBeenCalled();
+    expect(recordedMetadata()).toMatchObject({ extended: false });
   });
 
-  it("does not write extension history when endLoanDate is unchanged", async () => {
+  it("does not count as an extension when endLoanDate is unchanged", async () => {
     stub(AssetLoanRepository.findById).mockResolvedValue({
       assetLoanId: 7,
       status: "Active",
@@ -706,13 +681,15 @@ describe("AssetLoanService.updateAssetLoan", () => {
       endLoanDate: "2026-06-10",
       version: 1,
     });
-    stub(AssetLoanRepository.update).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Active",
-      endLoanDate: "2026-06-10",
-      version: 2,
+    stub(AssetLoanRepository.applyChanges).mockResolvedValue({
+      loan: {
+        assetLoanId: 7,
+        status: "Active",
+        endLoanDate: "2026-06-10",
+        version: 2,
+      },
+      items: [],
     });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([]);
     stub(AssetLoanExtensionHistoryRepository.listByLoanId).mockResolvedValue([]);
 
     await AssetLoanService.updateAssetLoan(
@@ -721,31 +698,7 @@ describe("AssetLoanService.updateAssetLoan", () => {
       admin
     );
 
-    expect(AssetLoanExtensionHistoryRepository.create).not.toHaveBeenCalled();
-  });
-
-  it("deletes the history row best-effort if the loan update fails", async () => {
-    stub(AssetLoanRepository.findById).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Active",
-      startLoanDate: "2026-06-01",
-      endLoanDate: "2026-06-10",
-      version: 1,
-    });
-    stub(AssetLoanExtensionHistoryRepository.create).mockResolvedValue({
-      assetLoanExtensionHistoryId: 3,
-    });
-    vi.mocked(AssetLoanRepository.update).mockRejectedValue(new Error("boom"));
-
-    await expect(
-      AssetLoanService.updateAssetLoan(
-        7,
-        { endLoanDate: "2026-06-15", version: 1 },
-        admin
-      )
-    ).rejects.toThrow("boom");
-
-    expect(AssetLoanExtensionHistoryRepository.deleteById).toHaveBeenCalledWith(3);
+    expect(recordedMetadata()).toMatchObject({ extended: false });
   });
 
   it("remark-only updates also correct stale open status when loan is already past due", async () => {
@@ -756,13 +709,15 @@ describe("AssetLoanService.updateAssetLoan", () => {
       endLoanDate: "2000-01-01",
       version: 1,
     });
-    stub(AssetLoanRepository.update).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Overdue",
-      endLoanDate: "2000-01-01",
-      version: 2,
+    stub(AssetLoanRepository.applyChanges).mockResolvedValue({
+      loan: {
+        assetLoanId: 7,
+        status: "Overdue",
+        endLoanDate: "2000-01-01",
+        version: 2,
+      },
+      items: [],
     });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([]);
     stub(AssetLoanExtensionHistoryRepository.listByLoanId).mockResolvedValue([]);
 
     await AssetLoanService.updateAssetLoan(
@@ -771,14 +726,8 @@ describe("AssetLoanService.updateAssetLoan", () => {
       admin
     );
 
-    expect(AssetLoanRepository.update).toHaveBeenCalledWith(
-      7,
-      expect.objectContaining({
-        remark: "note only",
-        status: "Overdue",
-      }),
-      1,
-      expect.anything()
+    expect(AssetLoanRepository.applyChanges).toHaveBeenCalledWith(
+      expect.objectContaining({ loanUpdates: { remark: "note only", status: "Overdue" } })
     );
   });
 });
@@ -864,13 +813,19 @@ describe("AssetLoanService.updateLoanItemStatus", () => {
     vi.clearAllMocks();
   });
 
-  it("Returned item flips asset back to In Storage; loan stays Active when other items still loaned", async () => {
-    stub(ProfileRepository.list).mockResolvedValue([{ profileId: 5 }]);
+  // Closing the loan once every item is settled happens in the database
+  // function; assetLoanTransactions.db.test.ts covers it.
+  it.each([
+    ["Returned", "In Storage", true],
+    ["Cancelled", "In Storage", true],
+    ["Lost", "Lost", false],
+    ["Damaged", "Damaged", false],
+  ] as const)("%s item moves its asset to %s", async (itemStatus, assetStatus, assetLoanable) => {
     stub(AssetLoanRepository.findById).mockResolvedValue({
       assetLoanId: 7,
-      status: "Active",
+      status: "Overdue",
       borrowerProfileId: 5,
-      endLoanDate: "2099-01-01",
+      endLoanDate: "2000-01-01",
       version: 1,
     });
     stub(AssetLoanItemRepository.findById).mockResolvedValue({
@@ -878,191 +833,30 @@ describe("AssetLoanService.updateLoanItemStatus", () => {
       assetLoanId: 7,
       assetId: 10,
       itemStatus: "Loaned",
-      returnDate: null,
-      version: 1,
+      version: 4,
     });
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 10,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
+    stub(AssetRepository.findById).mockResolvedValue({ assetId: 10, assetName: "Laptop" });
+    stub(AssetLoanRepository.applyChanges).mockResolvedValue({
+      loan: { assetLoanId: 7, status: "Returned" },
+      items: [{ loanItemId: 12, itemStatus }],
     });
-    stub(AssetLoanItemRepository.update).mockResolvedValue({ loanItemId: 12, version: 2 });
-    stub(AssetRepository.update).mockResolvedValue({});
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([
-      { loanItemId: 12, assetLoanId: 7, assetId: 10, itemStatus: "Returned", version: 2 },
-      { loanItemId: 13, assetLoanId: 7, assetId: 11, itemStatus: "Loaned", version: 1 },
-    ]);
 
-    await AssetLoanService.updateLoanItemStatus(
+    const result = await AssetLoanService.updateLoanItemStatus(
       7,
       12,
-      { itemStatus: "Returned", version: 1 },
+      { itemStatus, version: 3 },
       admin
     );
 
-    expect(AssetRepository.update).toHaveBeenCalledWith(
-      10,
-      expect.objectContaining({
-        status: "In Storage",
-        loanable: true,
-        loan_to_profile_id: null,
-      }),
-      2,
-      expect.anything()
-    );
-    // Loan was not rolled up because a sibling item is still Loaned.
-    expect(AssetLoanRepository.update).not.toHaveBeenCalled();
-  });
-
-  it("Returned item rolls up loan to Returned when no items remain Loaned", async () => {
-    stub(ProfileRepository.list).mockResolvedValue([{ profileId: 5 }]);
-    stub(AssetLoanRepository.findById).mockResolvedValue({
+    expect(AssetLoanRepository.applyChanges).toHaveBeenCalledWith({
       assetLoanId: 7,
-      status: "Active",
-      borrowerProfileId: 5,
-      endLoanDate: "2099-01-01",
-      version: 1,
-      updatedBy: 2,
+      // The version the client sent, not the one just read, so a stale client is refused.
+      items: [{ loanItemId: 12, version: 3, itemStatus, assetStatus, assetLoanable }],
+      returnDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      actorId: 2,
+      locationScope: [1],
     });
-    stub(AssetLoanItemRepository.findById).mockResolvedValue({
-      loanItemId: 12,
-      assetLoanId: 7,
-      assetId: 10,
-      itemStatus: "Loaned",
-      returnDate: null,
-      version: 1,
-    });
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 10,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
-    });
-    stub(AssetLoanItemRepository.update).mockResolvedValue({ loanItemId: 12, version: 2 });
-    stub(AssetRepository.update).mockResolvedValue({});
-    stub(AssetLoanRepository.update).mockResolvedValue({ assetLoanId: 7, status: "Returned" });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([
-      { loanItemId: 12, assetLoanId: 7, assetId: 10, itemStatus: "Returned", version: 2 },
-    ]);
-
-    await AssetLoanService.updateLoanItemStatus(
-      7,
-      12,
-      { itemStatus: "Returned", version: 1 },
-      admin
-    );
-
-    expect(AssetLoanRepository.update).toHaveBeenCalledWith(
-      7,
-      expect.objectContaining({ status: "Returned" }),
-      1
-    );
-  });
-
-  it("PATCH item to Cancelled reverts the asset and rolls loan to Cancelled when every item is Cancelled", async () => {
-    stub(ProfileRepository.list).mockResolvedValue([{ profileId: 5 }]);
-    stub(AssetLoanRepository.findById).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Active",
-      borrowerProfileId: 5,
-      endLoanDate: "2099-01-01",
-      version: 1,
-      updatedBy: 2,
-    });
-    stub(AssetLoanItemRepository.findById).mockResolvedValue({
-      loanItemId: 12,
-      assetLoanId: 7,
-      assetId: 10,
-      itemStatus: "Loaned",
-      returnDate: null,
-      version: 1,
-    });
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 10,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
-    });
-    stub(AssetLoanItemRepository.update).mockResolvedValue({ loanItemId: 12, version: 2 });
-    stub(AssetRepository.update).mockResolvedValue({});
-    stub(AssetLoanRepository.update).mockResolvedValue({ assetLoanId: 7, status: "Cancelled" });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([
-      { loanItemId: 12, assetLoanId: 7, assetId: 10, itemStatus: "Cancelled", version: 2 },
-    ]);
-
-    await AssetLoanService.updateLoanItemStatus(
-      7,
-      12,
-      { itemStatus: "Cancelled", version: 1 },
-      admin
-    );
-
-    expect(AssetRepository.update).toHaveBeenCalledWith(
-      10,
-      expect.objectContaining({
-        status: "In Storage",
-        loanable: true,
-        loan_to_profile_id: null,
-      }),
-      2,
-      expect.anything()
-    );
-    expect(AssetLoanRepository.update).toHaveBeenCalledWith(
-      7,
-      expect.objectContaining({ status: "Cancelled" }),
-      1
-    );
-  });
-
-  it("Mixed terminal items (Cancelled + Returned) roll loan to Returned, not Cancelled", async () => {
-    stub(ProfileRepository.list).mockResolvedValue([{ profileId: 5 }]);
-    stub(AssetLoanRepository.findById).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Active",
-      borrowerProfileId: 5,
-      endLoanDate: "2099-01-01",
-      version: 1,
-      updatedBy: 2,
-    });
-    stub(AssetLoanItemRepository.findById).mockResolvedValue({
-      loanItemId: 13,
-      assetLoanId: 7,
-      assetId: 11,
-      itemStatus: "Loaned",
-      returnDate: null,
-      version: 1,
-    });
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 11,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
-    });
-    stub(AssetLoanItemRepository.update).mockResolvedValue({ loanItemId: 13, version: 2 });
-    stub(AssetRepository.update).mockResolvedValue({});
-    stub(AssetLoanRepository.update).mockResolvedValue({ assetLoanId: 7, status: "Returned" });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([
-      { loanItemId: 12, assetLoanId: 7, assetId: 10, itemStatus: "Cancelled", version: 2 },
-      { loanItemId: 13, assetLoanId: 7, assetId: 11, itemStatus: "Returned", version: 2 },
-    ]);
-
-    await AssetLoanService.updateLoanItemStatus(
-      7,
-      13,
-      { itemStatus: "Returned", version: 1 },
-      admin
-    );
-
-    expect(AssetLoanRepository.update).toHaveBeenCalledWith(
-      7,
-      expect.objectContaining({ status: "Returned" }),
-      1
-    );
+    expect(result.status).toBe("Returned");
   });
 
   it("rejects transition back to Loaned", async () => {
@@ -1082,52 +876,6 @@ describe("AssetLoanService.updateLoanItemStatus", () => {
     await expect(
       AssetLoanService.updateLoanItemStatus(7, 12, { itemStatus: "Returned", version: 1 }, superAdmin)
     ).rejects.toThrow(/cancelled loan/);
-  });
-
-  it("Overdue loan item updates still roll the loan up to Returned", async () => {
-    stub(ProfileRepository.list).mockResolvedValue([{ profileId: 5 }]);
-    stub(AssetLoanRepository.findById).mockResolvedValue({
-      assetLoanId: 7,
-      status: "Overdue",
-      borrowerProfileId: 5,
-      endLoanDate: "2000-01-01",
-      version: 1,
-      updatedBy: 2,
-    });
-    stub(AssetLoanItemRepository.findById).mockResolvedValue({
-      loanItemId: 12,
-      assetLoanId: 7,
-      assetId: 10,
-      itemStatus: "Loaned",
-      returnDate: null,
-      version: 1,
-    });
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 10,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
-    });
-    stub(AssetLoanItemRepository.update).mockResolvedValue({ loanItemId: 12, version: 2 });
-    stub(AssetRepository.update).mockResolvedValue({});
-    stub(AssetLoanRepository.update).mockResolvedValue({ assetLoanId: 7, status: "Returned" });
-    stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([
-      { loanItemId: 12, assetLoanId: 7, assetId: 10, itemStatus: "Returned", version: 2 },
-    ]);
-
-    await AssetLoanService.updateLoanItemStatus(
-      7,
-      12,
-      { itemStatus: "Returned", version: 1 },
-      admin
-    );
-
-    expect(AssetLoanRepository.update).toHaveBeenCalledWith(
-      7,
-      expect.objectContaining({ status: "Returned" }),
-      1
-    );
   });
 });
 
@@ -1275,7 +1023,7 @@ describe("AssetLoanService.cancelAssetLoan", () => {
     ).rejects.toThrow(/already returned/);
   });
 
-  it("cancels loan, flips each item to Cancelled, and reverts all assets", async () => {
+  it("cancels the loan and every item in one call", async () => {
     stub(AssetLoanRepository.findById).mockResolvedValue({
       assetLoanId: 7,
       status: "Active",
@@ -1284,41 +1032,38 @@ describe("AssetLoanService.cancelAssetLoan", () => {
     });
     stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([
       { loanItemId: 1, assetId: 10, itemStatus: "Loaned", version: 1 },
-      { loanItemId: 2, assetId: 11, itemStatus: "Loaned", version: 1 },
+      { loanItemId: 2, assetId: 11, itemStatus: "Loaned", version: 2 },
     ]);
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 10,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
+    stub(AssetLoanRepository.applyChanges).mockResolvedValue({
+      loan: { assetLoanId: 7, status: "Cancelled" },
+      items: [],
     });
-    stub(AssetRepository.update).mockResolvedValue({});
-    stub(AssetLoanItemRepository.update).mockResolvedValue({});
-    stub(AssetLoanRepository.update).mockResolvedValue({ assetLoanId: 7, status: "Cancelled" });
 
     await AssetLoanService.cancelAssetLoan(7, { version: 1 }, superAdmin);
 
-    expect(AssetRepository.update).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(AssetRepository.update).mock.calls[0][1]).toMatchObject({
-      status: "In Storage",
-      loanable: true,
-      loan_to_profile_id: null,
-    });
+    const change = { itemStatus: "Cancelled", assetStatus: "In Storage", assetLoanable: true };
+    expect(AssetLoanRepository.applyChanges).toHaveBeenCalledTimes(1);
+    expect(AssetLoanRepository.applyChanges).toHaveBeenCalledWith(
+      expect.objectContaining({
+        assetLoanId: 7,
+        expectedVersion: 1,
+        loanUpdates: { status: "Cancelled", return_date: expect.any(String) },
+        items: [
+          { loanItemId: 1, version: 1, ...change },
+          { loanItemId: 2, version: 2, ...change },
+        ],
+        locationScope: null,
+      })
+    );
+  });
+});
 
-    expect(AssetLoanItemRepository.update).toHaveBeenCalledTimes(2);
-    const firstItemUpdate = vi.mocked(AssetLoanItemRepository.update).mock.calls[0];
-    expect(firstItemUpdate[0]).toBe(1);
-    expect(firstItemUpdate[1]).toMatchObject({ item_status: "Cancelled" });
-    expect(firstItemUpdate[1].return_date).toBeTruthy();
-
-    const [calledLoanId, calledUpdates, calledVersion] = vi.mocked(AssetLoanRepository.update).mock.calls[0];
-    expect(calledLoanId).toBe(7);
-    expect(calledUpdates).toMatchObject({ status: "Cancelled" });
-    expect(calledVersion).toBe(1);
+describe("AssetLoanService.returnAssetLoan", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  it("allows returning an overdue loan", async () => {
+  it("returns an overdue loan, leaving settled items alone", async () => {
     stub(AssetLoanRepository.findById).mockResolvedValue({
       assetLoanId: 7,
       status: "Overdue",
@@ -1327,27 +1072,37 @@ describe("AssetLoanService.cancelAssetLoan", () => {
     });
     stub(AssetLoanItemRepository.listByLoanId).mockResolvedValue([
       { loanItemId: 1, assetId: 10, itemStatus: "Loaned", version: 1 },
+      { loanItemId: 2, assetId: 11, itemStatus: "Lost", version: 2 },
     ]);
-    stub(AssetLoanItemRepository.findById).mockResolvedValue({
-      loanItemId: 1,
-      assetId: 10,
-      itemStatus: "Loaned",
-      version: 1,
+    stub(AssetLoanRepository.applyChanges).mockResolvedValue({
+      loan: { assetLoanId: 7, status: "Returned" },
+      items: [],
     });
-    stub(AssetRepository.findById).mockResolvedValue({
-      assetId: 10,
-      status: "Loaned",
-      loanable: false,
-      loanToProfileId: 5,
-      version: 2,
-    });
-    stub(AssetRepository.update).mockResolvedValue({});
-    stub(AssetLoanItemRepository.update).mockResolvedValue({});
-    stub(AssetLoanRepository.update).mockResolvedValue({ assetLoanId: 7, status: "Returned" });
 
     const result = await AssetLoanService.returnAssetLoan(7, { version: 1 }, superAdmin);
 
+    expect(vi.mocked(AssetLoanRepository.applyChanges).mock.calls[0][0].items).toEqual([
+      {
+        loanItemId: 1,
+        version: 1,
+        itemStatus: "Returned",
+        assetStatus: "In Storage",
+        assetLoanable: true,
+      },
+    ]);
     expect(result.status).toBe("Returned");
   });
 
+  it("rejects a stale version before writing", async () => {
+    stub(AssetLoanRepository.findById).mockResolvedValue({
+      assetLoanId: 7,
+      status: "Active",
+      version: 2,
+    });
+
+    await expect(
+      AssetLoanService.returnAssetLoan(7, { version: 1 }, superAdmin)
+    ).rejects.toThrow(/modified by another user/);
+    expect(AssetLoanRepository.applyChanges).not.toHaveBeenCalled();
+  });
 });
