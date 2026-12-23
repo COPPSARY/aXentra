@@ -70,13 +70,43 @@ import {
   LoanRecipientProfile,
   mergeLoanProfileRemark,
   readLoanProfileNameFromRemark,
-  stripLoanProfileRemark,
 } from '../../utils/loan-profile.utils';
 import {
   buildGeneratedBarcode,
   getAssetTypeBarcodePrefix,
 } from '../../utils/barcode-prefix.utils';
 import { AppButtonDirective } from '../../../../shared/components/app-button/app-button.directive';
+import {
+  BARCODE_MAX_LENGTH,
+  DIRECTORY_PROFILE_VALUE_PREFIX,
+  LOCAL_PROFILE_VALUE_PREFIX,
+  fileRecordLabel,
+  getAssetTypeSaveErrorMessage,
+  getFieldBuilderErrorMessage,
+  getLoadErrorMessage,
+  getProductOptionLabel,
+  getProductSaveErrorMessage,
+  getSpecInputValue,
+  isConflictError,
+  isDuplicateBarcodeError,
+  isSupportedAssetImage,
+  isSupportedLinkedFile,
+  isValidBarcodeValue,
+  isValidMacAddress,
+  normalizeBarcodeInput,
+  normalizeDateInput,
+  normalizeMacAddressInput,
+  normalizeSpecFieldOptionValues,
+  resolveNumericUserId,
+  resolveUserDisplayName,
+  specSelectOptions,
+  toDirectoryProfileValue,
+  toFieldKey,
+  toLocalProfileValue,
+  toNullableString,
+  toPositiveInteger,
+  withoutLoanProfileRemark,
+} from './create-asset.helpers';
 
 const ASSET_STATUSES: AssetStatus[] = [
   'In Storage',
@@ -100,21 +130,11 @@ const ASSET_FIELD_TYPES: Array<{
   { value: 'boolean', label: 'Boolean' },
   { value: 'select', label: 'Select' },
 ];
-
-const BARCODE_MAX_LENGTH = 64;
 const DESCRIPTION_MAX_LENGTH = 250;
 const REMARK_MAX_LENGTH = 100;
 const LOAN_PROFILE_STORAGE_KEY = 'axentra.loan.recipient.profiles';
-const DIRECTORY_PROFILE_VALUE_PREFIX = 'profile:';
-const LOCAL_PROFILE_VALUE_PREFIX = 'local-profile:';
 const OPTIMISTIC_LOCK_MESSAGE =
   'This record was updated by someone else. Please refresh and try again.';
-const LINKED_FILE_ACCEPTED_EXTENSIONS = new Set(['pdf', 'png', 'jpg', 'jpeg']);
-const LINKED_FILE_ACCEPTED_MIME_TYPES = new Set([
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-]);
 
 type CreateFieldKey =
   | 'assetName'
@@ -311,10 +331,10 @@ export class CreateAssetComponent
 
     const options: SelectOption[] = [];
     for (const admin of this.adminUsers()) {
-      const userId = this.resolveNumericUserId(admin);
+      const userId = resolveNumericUserId(admin);
       if (userId) {
         options.push({
-          label: this.resolveUserDisplayName(admin),
+          label: resolveUserDisplayName(admin),
           value: userId,
         });
       }
@@ -327,14 +347,14 @@ export class CreateAssetComponent
     const options: SelectOption[] = [];
 
     for (const profile of this.directoryProfiles()) {
-      const assigneeUserId = this.toPositiveInteger(profile.profileId);
+      const assigneeUserId = toPositiveInteger(profile.profileId);
       if (!assigneeUserId) {
         continue;
       }
 
       options.push({
         label: profile.fullName,
-        value: this.toDirectoryProfileValue(assigneeUserId),
+        value: toDirectoryProfileValue(assigneeUserId),
       });
     }
 
@@ -352,7 +372,7 @@ export class CreateAssetComponent
 
       options.push({
         label: profile.fullName,
-        value: this.toLocalProfileValue(profile.profileId),
+        value: toLocalProfileValue(profile.profileId),
       });
     }
 
@@ -459,6 +479,10 @@ export class CreateAssetComponent
   };
 
   readonly specForm: Record<number, string | number | boolean | null> = {};
+
+  // Used by the template.
+  readonly specSelectOptions = specSelectOptions;
+  readonly fileRecordLabel = fileRecordLabel;
 
   ngOnInit(): void {
     this.loadLoanProfiles();
@@ -570,7 +594,7 @@ export class CreateAssetComponent
     }
 
     if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
-      this.selectedAssignedProfileValue.set(this.toDirectoryProfileValue(value));
+      this.selectedAssignedProfileValue.set(toDirectoryProfileValue(value));
       this.createForm.assignedUserId = value;
       this.selectedLoanProfileId.set(null);
       return;
@@ -645,7 +669,7 @@ export class CreateAssetComponent
     this.persistLoanProfiles(nextProfiles);
     this.selectedLoanProfileId.set(profile.profileId);
     this.selectedAssignedProfileValue.set(
-      this.toLocalProfileValue(profile.profileId),
+      toLocalProfileValue(profile.profileId),
     );
     this.createForm.assignedUserId = null;
     this.clearFieldError('assignedUserId');
@@ -658,16 +682,6 @@ export class CreateAssetComponent
     this.assetTypeIdInputChange.emit(
       Number.isInteger(assetTypeId) && assetTypeId > 0 ? assetTypeId : null,
     );
-  }
-
-  specSelectOptions(field: AssetTypeField): SelectOption[] {
-    return [
-      { label: 'Select value', value: '' },
-      ...(field.options || []).map((option) => ({
-        label: option,
-        value: option,
-      })),
-    ];
   }
 
   fieldError(field: CreateFieldKey): string {
@@ -774,7 +788,7 @@ export class CreateAssetComponent
       },
       error: (error: unknown) => {
         this.isCreatingAssetType.set(false);
-        this.assetTypeFormError.set(this.getAssetTypeSaveErrorMessage(error));
+        this.assetTypeFormError.set(getAssetTypeSaveErrorMessage(error));
       },
     });
   }
@@ -811,12 +825,12 @@ export class CreateAssetComponent
     const nextOptions = [...this.newSpecFieldForm.optionValues];
     nextOptions[index] = value;
     this.newSpecFieldForm.optionValues =
-      this.normalizeSpecFieldOptionValues(nextOptions);
+      normalizeSpecFieldOptionValues(nextOptions);
     this.specFieldBuilderError.set('');
   }
 
   removeNewSpecFieldOption(index: number): void {
-    this.newSpecFieldForm.optionValues = this.normalizeSpecFieldOptionValues(
+    this.newSpecFieldForm.optionValues = normalizeSpecFieldOptionValues(
       this.newSpecFieldForm.optionValues.filter((_, optionIndex) => optionIndex !== index),
     );
     this.specFieldBuilderError.set('');
@@ -857,7 +871,7 @@ export class CreateAssetComponent
         this.snackbar.success('Specification field added.');
       },
       error: (error: unknown) => {
-        this.specFieldBuilderError.set(this.getFieldBuilderErrorMessage(error));
+        this.specFieldBuilderError.set(getFieldBuilderErrorMessage(error));
         this.isAddingSpecField.set(false);
       },
     });
@@ -946,8 +960,8 @@ export class CreateAssetComponent
       next: (product) => {
         this.products.set(
           [...this.products(), product].sort((left, right) =>
-            this.getProductOptionLabel(left).localeCompare(
-              this.getProductOptionLabel(right),
+            getProductOptionLabel(left).localeCompare(
+              getProductOptionLabel(right),
             ),
           ),
         );
@@ -960,7 +974,7 @@ export class CreateAssetComponent
       },
       error: (error: unknown) => {
         this.isCreatingProduct.set(false);
-        this.productFormError.set(this.getProductSaveErrorMessage(error));
+        this.productFormError.set(getProductSaveErrorMessage(error));
       },
     });
   }
@@ -994,7 +1008,7 @@ export class CreateAssetComponent
   }
 
   private resetCreateForm(): void {
-    const currentUserId = this.resolveNumericUserId(this.user());
+    const currentUserId = resolveNumericUserId(this.user());
     this.createForm.assetName = '';
     this.createForm.productId = null;
     this.createForm.serialNumber = '';
@@ -1024,10 +1038,6 @@ export class CreateAssetComponent
     input.value = '';
   }
 
-  fileRecordLabel(file: AppFileRecord | null): string {
-    return file ? this.resolveFileRecordLabel(file) : '';
-  }
-
   previewLinkedFile(fileId: number): void {
     if (Number.isInteger(fileId) && fileId > 0) {
       this.previewLinkedFileId.set(fileId);
@@ -1047,7 +1057,7 @@ export class CreateAssetComponent
       return;
     }
 
-    if (!this.isSupportedAssetImage(file)) {
+    if (!isSupportedAssetImage(file)) {
       this.snackbar.warning('Choose a PNG, JPG, JPEG, GIF, WebP, or SVG image.');
       return;
     }
@@ -1067,7 +1077,7 @@ export class CreateAssetComponent
     }
 
     const supportedFiles = files.filter((file) =>
-      this.isSupportedLinkedFile(file),
+      isSupportedLinkedFile(file),
     );
     if (supportedFiles.length !== files.length) {
       this.snackbar.warning('Only JPG, PNG, and PDF files can be uploaded.');
@@ -1175,13 +1185,13 @@ export class CreateAssetComponent
   }
 
   handleBarcodeChange(value: string): void {
-    this.createForm.barcode = this.normalizeBarcodeInput(value);
+    this.createForm.barcode = normalizeBarcodeInput(value);
     this.clearFieldError('barcode');
     this.queueBarcodeRender();
   }
 
   handleMacAddressChange(value: string): void {
-    this.createForm.ipAddress = this.normalizeMacAddressInput(value);
+    this.createForm.ipAddress = normalizeMacAddressInput(value);
     this.clearFieldError('ipAddress');
   }
 
@@ -1266,7 +1276,7 @@ export class CreateAssetComponent
           );
         },
         error: (error: unknown) => {
-          if (this.isConflictError(error)) {
+          if (isConflictError(error)) {
             this.saveError.set(OPTIMISTIC_LOCK_MESSAGE);
             this.snackbar.error(OPTIMISTIC_LOCK_MESSAGE);
             this.loadPageData();
@@ -1329,7 +1339,7 @@ export class CreateAssetComponent
           );
         },
         error: (error: unknown) => {
-          if (this.isConflictError(error)) {
+          if (isConflictError(error)) {
             this.handleEditConflict();
             return;
           }
@@ -1440,16 +1450,16 @@ export class CreateAssetComponent
       ...(typeof version === 'number' ? { version } : {}),
       assetName: this.createForm.assetName.trim(),
       productId: this.createForm.productId,
-      serialNumber: this.toNullableString(this.createForm.serialNumber),
-      barcode: this.toNullableString(this.createForm.barcode),
+      serialNumber: toNullableString(this.createForm.serialNumber),
+      barcode: toNullableString(this.createForm.barcode),
       status: this.createForm.status,
       loanable: resolvedLoanable,
       assignedUserId: null,
-      ipAddress: this.toNullableString(this.createForm.ipAddress),
+      ipAddress: toNullableString(this.createForm.ipAddress),
       warrantyExpiryDate:
-        this.normalizeDateInput(this.createForm.warrantyExpiryDate) || null,
-      description: this.toNullableString(resolvedDescription),
-      remark: this.toNullableString(this.createForm.remark),
+        normalizeDateInput(this.createForm.warrantyExpiryDate) || null,
+      description: toNullableString(resolvedDescription),
+      remark: toNullableString(this.createForm.remark),
       ...(displayImage ? { displayImage } : {}),
     };
   }
@@ -1474,19 +1484,19 @@ export class CreateAssetComponent
       ...(typeof currentVersion === 'number' ? { version: currentVersion } : {}),
       assetName: this.createForm.assetName.trim(),
       productId: this.createForm.productId,
-      serialNumber: this.toNullableString(this.createForm.serialNumber),
-      barcode: this.toNullableString(this.createForm.barcode),
+      serialNumber: toNullableString(this.createForm.serialNumber),
+      barcode: toNullableString(this.createForm.barcode),
       status: resolvedStatus,
       loanable: resolvedLoanable,
       assignedUserId: resolvedAssignedUserId,
       ...(resolvedAssignedUserId !== null
         ? { loanToUserId: resolvedAssignedUserId }
         : {}),
-      ipAddress: this.toNullableString(this.createForm.ipAddress),
+      ipAddress: toNullableString(this.createForm.ipAddress),
       warrantyExpiryDate:
-        this.normalizeDateInput(this.createForm.warrantyExpiryDate) || null,
-      description: this.toNullableString(resolvedDescription),
-      remark: this.toNullableString(this.createForm.remark),
+        normalizeDateInput(this.createForm.warrantyExpiryDate) || null,
+      description: toNullableString(resolvedDescription),
+      remark: toNullableString(this.createForm.remark),
       ...(displayImage ? { displayImage } : {}),
     };
   }
@@ -1564,7 +1574,7 @@ export class CreateAssetComponent
           this.queueBarcodeRender();
         },
         error: (error: unknown) => {
-          this.loadError.set(this.getLoadErrorMessage(error, 'asset details'));
+          this.loadError.set(getLoadErrorMessage(error, 'asset details'));
           this.isLoading.set(false);
         },
       });
@@ -1588,7 +1598,7 @@ export class CreateAssetComponent
         this.queueBarcodeRender();
       },
       error: (error: unknown) => {
-        this.loadError.set(this.getLoadErrorMessage(error, 'asset type details'));
+        this.loadError.set(getLoadErrorMessage(error, 'asset type details'));
         this.isLoading.set(false);
       },
     });
@@ -1612,7 +1622,7 @@ export class CreateAssetComponent
   }
 
   private populateEditForm(asset: AssetRecord, specs: AssetSpecValue[]): void {
-    const currentUserId = this.resolveNumericUserId(this.user());
+    const currentUserId = resolveNumericUserId(this.user());
 
     this.createForm.assetName = asset.assetName || '';
     this.createForm.productId = asset.productId;
@@ -1625,20 +1635,20 @@ export class CreateAssetComponent
     this.createForm.assignedUserId = asset.assignedUserId || null;
     this.selectedAssignedProfileValue.set(
       asset.assignedUserId
-        ? this.toDirectoryProfileValue(asset.assignedUserId)
+        ? toDirectoryProfileValue(asset.assignedUserId)
         : null,
     );
-    this.createForm.ipAddress = this.normalizeMacAddressInput(
+    this.createForm.ipAddress = normalizeMacAddressInput(
       asset.ipAddress || '',
     );
     this.createForm.warrantyExpiryDate =
-      this.normalizeDateInput(asset.warrantyExpiryDate || '') ||
+      normalizeDateInput(asset.warrantyExpiryDate || '') ||
       asset.warrantyExpiryDate ||
       '';
-    this.createForm.description = this.withoutLoanProfileRemark(
+    this.createForm.description = withoutLoanProfileRemark(
       asset.description || '',
     );
-    this.createForm.remark = this.withoutLoanProfileRemark(asset.remark || '');
+    this.createForm.remark = withoutLoanProfileRemark(asset.remark || '');
     const profileNameFromRemark =
       readLoanProfileNameFromRemark(asset.description) ??
       readLoanProfileNameFromRemark(asset.remark);
@@ -1651,7 +1661,7 @@ export class CreateAssetComponent
       this.selectedLoanProfileId.set(matchedProfile?.profileId ?? null);
       if (matchedProfile && !asset.assignedUserId) {
         this.selectedAssignedProfileValue.set(
-          this.toLocalProfileValue(matchedProfile.profileId),
+          toLocalProfileValue(matchedProfile.profileId),
         );
       }
     } else {
@@ -1661,13 +1671,13 @@ export class CreateAssetComponent
 
     for (const field of this.specFields()) {
       const spec = specs.find((item) => item.fieldId === field.assetTypeFieldId);
-      this.specForm[field.assetTypeFieldId] = this.getSpecInputValue(field, spec);
+      this.specForm[field.assetTypeFieldId] = getSpecInputValue(field, spec);
     }
   }
 
   private loadUsers(): void {
     const currentUser = this.user();
-    const currentUserId = this.resolveNumericUserId(currentUser);
+    const currentUserId = resolveNumericUserId(currentUser);
     const fallbackAdmins =
       currentUser?.role?.toLowerCase() === 'admin' ? [currentUser] : [];
     const fallbackProfiles: UserProfile[] = currentUserId
@@ -1676,7 +1686,7 @@ export class CreateAssetComponent
             profileId: currentUserId,
             userId: currentUser?.userId ?? currentUserId,
             fullName: currentUser
-              ? this.resolveUserDisplayName(currentUser)
+              ? resolveUserDisplayName(currentUser)
               : 'Current User',
             username: currentUser?.username ?? null,
             email: currentUser?.email ?? null,
@@ -1768,30 +1778,6 @@ export class CreateAssetComponent
     });
   }
 
-  private getSpecInputValue(
-    field: AssetTypeField,
-    spec: AssetSpecValue | undefined,
-  ): string | number | boolean | null {
-    if (!spec) {
-      return field.fieldType === 'boolean' ? false : '';
-    }
-
-    switch (field.fieldType) {
-      case 'number':
-        return spec.valueNumber ?? '';
-      case 'date':
-        return (
-          this.normalizeDateInput(spec.valueDate ?? '') ?? spec.valueDate ?? ''
-        );
-      case 'boolean':
-        return spec.valueBoolean ?? false;
-      case 'select':
-      case 'text':
-      default:
-        return spec.valueText ?? '';
-    }
-  }
-
   private buildSpecPayload(
     field: AssetTypeField,
   ): Record<string, string | number | boolean> | null {
@@ -1807,7 +1793,7 @@ export class CreateAssetComponent
         return value
           ? {
               valueDate:
-                this.normalizeDateInput(String(value)) ?? String(value),
+                normalizeDateInput(String(value)) ?? String(value),
             }
           : null;
       case 'boolean':
@@ -1865,17 +1851,17 @@ export class CreateAssetComponent
 
     if (barcode.length > BARCODE_MAX_LENGTH) {
       fieldErrors.barcode = `Barcode cannot exceed ${BARCODE_MAX_LENGTH} characters.`;
-    } else if (barcode && !this.isValidBarcodeValue(barcode)) {
+    } else if (barcode && !isValidBarcodeValue(barcode)) {
       fieldErrors.barcode =
         'Use uppercase letters, numbers, and hyphens for barcode values.';
     }
 
-    if (ipAddress && !this.isValidMacAddress(ipAddress)) {
+    if (ipAddress && !isValidMacAddress(ipAddress)) {
       fieldErrors.ipAddress =
         'Use six hexadecimal pairs, for example AA:BB:CC:DD:EE:FF.';
     }
 
-    if (warrantyExpiryDate && !this.normalizeDateInput(warrantyExpiryDate)) {
+    if (warrantyExpiryDate && !normalizeDateInput(warrantyExpiryDate)) {
       fieldErrors.warrantyExpiryDate = 'Enter a valid warranty date.';
     }
 
@@ -1926,7 +1912,7 @@ export class CreateAssetComponent
           break;
         }
         case 'date':
-          if (!this.normalizeDateInput(String(value))) {
+          if (!normalizeDateInput(String(value))) {
             specErrors[field.assetTypeFieldId] =
               `${field.fieldLabel} must be a valid date.`;
           }
@@ -2069,10 +2055,6 @@ export class CreateAssetComponent
     this.assetImageFile.set(null);
   }
 
-  private withoutLoanProfileRemark(value: string): string {
-    return stripLoanProfileRemark(value);
-  }
-
   private buildDescriptionPayloadValue(assignedUserId: number | null): string {
     const shouldAttachProfile =
       this.createForm.status === 'Loaned' && !assignedUserId;
@@ -2087,7 +2069,7 @@ export class CreateAssetComponent
 
   private buildNewSpecFieldPayload(): AssetTypeFieldCreatePayload | null {
     const fieldLabel = this.newSpecFieldForm.fieldLabel.trim();
-    const fieldKey = this.toFieldKey(fieldLabel);
+    const fieldKey = toFieldKey(fieldLabel);
     const fieldType = this.newSpecFieldForm.fieldType;
 
     if (!fieldLabel) {
@@ -2142,43 +2124,10 @@ export class CreateAssetComponent
     this.newSpecFieldForm.optionValues = [''];
   }
 
-  private normalizeSpecFieldOptionValues(options: string[]): string[] {
-    const nonEmptyOptions = options.filter((option) => option.trim().length > 0);
-    return [...nonEmptyOptions, ''];
-  }
-
-  private toFieldKey(value: string): string {
-    return value
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .replace(/^[^a-z]+/, '');
-  }
-
-  private getProductOptionLabel(product: AssetProduct): string {
-    return product.manufacturer
-      ? `${product.productName} - ${product.manufacturer}`
-      : product.productName;
-  }
-
   private generateBarcodeValue(): string {
     const assetTypeId = this.assetTypeId() || 'TYPE';
 
     return buildGeneratedBarcode(this.barcodePrefix(), assetTypeId);
-  }
-
-  private normalizeBarcodeInput(value: string): string {
-    return value
-      .toUpperCase()
-      .replace(/\s+/g, '-')
-      .replace(/[^A-Z0-9-]/g, '')
-      .replace(/-+/g, '-')
-      .slice(0, BARCODE_MAX_LENGTH);
-  }
-
-  private isValidBarcodeValue(value: string): boolean {
-    return /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(value);
   }
 
   private queueBarcodeRender(): void {
@@ -2209,7 +2158,7 @@ export class CreateAssetComponent
       return;
     }
 
-    if (!this.isValidBarcodeValue(barcode)) {
+    if (!isValidBarcodeValue(barcode)) {
       this.barcodePreviewError.set('Barcode preview needs a valid value.');
       return;
     }
@@ -2231,104 +2180,6 @@ export class CreateAssetComponent
     } catch {
       this.barcodePreviewError.set('Unable to render barcode preview.');
     }
-  }
-
-  private toNullableString(value: string): string | null {
-    const normalizedValue = value.trim();
-    return normalizedValue || null;
-  }
-
-  private normalizeDateInput(value: string): string | null {
-    const trimmedValue = value.trim();
-    if (!trimmedValue) {
-      return null;
-    }
-
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmedValue);
-    if (isoMatch) {
-      const normalizedDate = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-      return this.isRealIsoDate(normalizedDate) ? normalizedDate : null;
-    }
-
-    const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmedValue);
-    if (slashMatch) {
-      const month = slashMatch[1].padStart(2, '0');
-      const day = slashMatch[2].padStart(2, '0');
-      const normalizedDate = `${slashMatch[3]}-${month}-${day}`;
-      return this.isRealIsoDate(normalizedDate) ? normalizedDate : null;
-    }
-
-    return null;
-  }
-
-  private isRealIsoDate(value: string): boolean {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (!match) {
-      return false;
-    }
-
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const date = new Date(Date.UTC(year, month - 1, day));
-
-    return (
-      date.getUTCFullYear() === year &&
-      date.getUTCMonth() === month - 1 &&
-      date.getUTCDate() === day
-    );
-  }
-
-  private isValidMacAddress(value: string): boolean {
-    return /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(value.trim());
-  }
-
-  private normalizeMacAddressInput(value: string): string {
-    const hexadecimal = value
-      .replace(/[^0-9a-f]/gi, '')
-      .slice(0, 12)
-      .toUpperCase();
-
-    return hexadecimal.match(/.{1,2}/g)?.join(':') ?? '';
-  }
-
-  private isSupportedLinkedFile(file: File): boolean {
-    const extension = this.extractFileExtension(file.name);
-    const normalizedMimeType = file.type.trim().toLowerCase();
-
-    if (extension && LINKED_FILE_ACCEPTED_EXTENSIONS.has(extension)) {
-      return true;
-    }
-
-    return LINKED_FILE_ACCEPTED_MIME_TYPES.has(normalizedMimeType);
-  }
-
-  private isSupportedAssetImage(file: File): boolean {
-    const extension = this.extractFileExtension(file.name);
-    const normalizedMimeType = file.type.trim().toLowerCase();
-
-    return (
-      normalizedMimeType.startsWith('image/') ||
-      ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(extension)
-    );
-  }
-
-  private extractFileExtension(fileName: string): string {
-    const normalizedName = fileName.trim().toLowerCase();
-    const lastDotIndex = normalizedName.lastIndexOf('.');
-    if (lastDotIndex <= 0 || lastDotIndex === normalizedName.length - 1) {
-      return '';
-    }
-
-    return normalizedName.slice(lastDotIndex + 1);
-  }
-
-  private resolveFileRecordLabel(file: AppFileRecord): string {
-    return (
-      file.fileLabel?.trim() ||
-      file.fileName?.trim() ||
-      `File #${file.fileId}`
-    );
   }
 
   private loadFileRecordDetails(
@@ -2393,10 +2244,6 @@ export class CreateAssetComponent
     );
   }
 
-  private isConflictError(error: unknown): boolean {
-    return error instanceof HttpErrorResponse && error.status === 409;
-  }
-
   private handleEditConflict(): void {
     this.saveError.set(OPTIMISTIC_LOCK_MESSAGE);
     this.snackbar.error(OPTIMISTIC_LOCK_MESSAGE);
@@ -2404,100 +2251,11 @@ export class CreateAssetComponent
     this.loadPageData();
   }
 
-  private getLoadErrorMessage(
-    error: unknown,
-    target: 'asset details' | 'asset type details',
-  ): string {
-    if (error instanceof HttpErrorResponse) {
-      if (typeof error.error?.message === 'string' && error.error.message) {
-        return error.error.message;
-      }
-
-      if (error.status === 404) {
-        return target === 'asset details'
-          ? 'Asset not found or inaccessible.'
-          : 'Asset type not found or inaccessible.';
-      }
-
-      if (error.status === 403) {
-        return 'You do not have permission to access this asset.';
-      }
-    }
-
-    return `Unable to load ${target}.`;
-  }
-
-  private getProductSaveErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const validationErrors = Array.isArray(error.error?.errors)
-        ? error.error.errors
-            .map((item: { message?: unknown }) =>
-              typeof item.message === 'string' ? item.message : '',
-            )
-            .filter(Boolean)
-        : [];
-
-      if (validationErrors.length) {
-        return validationErrors.join(' ');
-      }
-
-      if (typeof error.error?.message === 'string' && error.error.message) {
-        return error.error.message;
-      }
-    }
-
-    return 'Unable to add product.';
-  }
-
-  private getAssetTypeSaveErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const validationErrors = Array.isArray(error.error?.errors)
-        ? error.error.errors
-            .map((item: { message?: unknown }) =>
-              typeof item.message === 'string' ? item.message : '',
-            )
-            .filter(Boolean)
-        : [];
-
-      if (validationErrors.length) {
-        return validationErrors.join(' ');
-      }
-
-      if (typeof error.error?.message === 'string' && error.error.message) {
-        return error.error.message;
-      }
-    }
-
-    return 'Unable to add asset type.';
-  }
-
-  private getFieldBuilderErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const validationErrors = Array.isArray(error.error?.errors)
-        ? error.error.errors
-            .map((item: { message?: unknown }) =>
-              typeof item.message === 'string' ? item.message : '',
-            )
-            .filter(Boolean)
-        : [];
-
-      if (validationErrors.length) {
-        return validationErrors.join(' ');
-      }
-
-      if (typeof error.error?.message === 'string' && error.error.message) {
-        return error.error.message;
-      }
-    }
-
-    return 'Unable to save specification field.';
-  }
-
   private applyBackendFieldErrors(error: unknown): boolean {
     if (
       !(error instanceof HttpErrorResponse) ||
       (!Array.isArray(error.error?.errors) &&
-        !this.isDuplicateBarcodeError(error))
+        !isDuplicateBarcodeError(error))
     ) {
       return false;
     }
@@ -2518,7 +2276,7 @@ export class CreateAssetComponent
       remark: 'remark',
     };
 
-    if (this.isDuplicateBarcodeError(error)) {
+    if (isDuplicateBarcodeError(error)) {
       nextFieldErrors.barcode =
         'This barcode is already used. Generate a new barcode.';
     }
@@ -2543,16 +2301,6 @@ export class CreateAssetComponent
     return Object.keys(nextFieldErrors).length > 0;
   }
 
-  private isDuplicateBarcodeError(error: HttpErrorResponse): boolean {
-    const message =
-      typeof error.error?.message === 'string' ? error.error.message : '';
-
-    return (
-      /asset_barcode_key|barcode/i.test(message) &&
-      /duplicate key|unique constraint/i.test(message)
-    );
-  }
-
   private updateFieldLimitNotice(
     field: CreateFieldKey,
     value: string,
@@ -2570,59 +2318,5 @@ export class CreateAssetComponent
 
     this.fieldErrors.set(nextFieldErrors);
     this.saveError.set('');
-  }
-
-  private toDirectoryProfileValue(profileId: number): string {
-    return `${DIRECTORY_PROFILE_VALUE_PREFIX}${profileId}`;
-  }
-
-  private toLocalProfileValue(profileId: number): string {
-    return `${LOCAL_PROFILE_VALUE_PREFIX}${profileId}`;
-  }
-
-  private resolveNumericUserId(
-    user: AuthUser | null | undefined,
-  ): number | null {
-    if (!user) {
-      return null;
-    }
-
-    const directUserId = this.toPositiveInteger(
-      (user as { userId?: unknown }).userId,
-    );
-    if (directUserId) {
-      return directUserId;
-    }
-
-    return this.toPositiveInteger((user as { id?: unknown }).id);
-  }
-
-  private resolveUserDisplayName(user: AuthUser): string {
-    const fullName = [user.firstName, user.lastName]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
-
-    return user.fullName || user.name || fullName || user.username;
-  }
-
-  private toPositiveInteger(value: unknown): number | null {
-    if (typeof value === 'number') {
-      return Number.isInteger(value) && value > 0 ? value : null;
-    }
-
-    if (typeof value === 'string') {
-      const trimmedValue = value.trim();
-      if (!trimmedValue) {
-        return null;
-      }
-
-      const numericValue = Number(trimmedValue);
-      return Number.isInteger(numericValue) && numericValue > 0
-        ? numericValue
-        : null;
-    }
-
-    return null;
   }
 }

@@ -2,6 +2,7 @@ import { expect, signIn, test } from './fixtures';
 
 const PAGES: [path: string, heading: string][] = [
   ['/assets', 'Assets'],
+  ['/assets/types/1', 'Laptop'],
   ['/assets/loans', 'Asset loans'],
   ['/custom', 'Custom types'],
   ['/files', 'Files'],

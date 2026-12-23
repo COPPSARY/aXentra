@@ -12,9 +12,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { catchError, finalize, forkJoin, map, of, switchMap } from 'rxjs';
-import JsBarcode from 'jsbarcode';
-
-import { environment } from '../../../../../environments/environment';
 import { AuthUser, UserProfile } from '../../../../core/auth/auth.models';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LocationContextService } from '../../../../core/location/location-context.service';
@@ -36,7 +33,6 @@ import {
   AssetProduct,
   AssetRecord,
   AssetSpecValue,
-  AssetStatus,
   AssetTypeField,
 } from '../../models/asset-view.models';
 import { ActivityApiService } from '../../services/activity-api.service';
@@ -45,7 +41,6 @@ import { AssetLoansApiService } from '../../services/asset-loans-api.service';
 import { AssetsApiService } from '../../services/assets-api.service';
 import {
   AssetLoanItemStatus,
-  AssetLoanRecord,
   AssetLoanStatus,
 } from '../../models/asset-loan.models';
 import {
@@ -54,11 +49,37 @@ import {
 } from '../../utils/loan-profile.utils';
 import { readLoanExtensionInfo } from '../../utils/loan-extension.utils';
 import {
-  getAssetLoanItemStatusLabel,
-  getAssetLoanStatusLabel,
-  resolveAssetLoanStatus,
-} from '../../utils/loan-status-display.utils';
-import { fieldNameToWords } from '../../../../shared/utils/field-name';
+  type FileDetailItem,
+  type HistoryEntry,
+  badgeTone,
+  describeDayCount,
+  editAssetLink,
+  formatDate,
+  formatDateTime,
+  formatDueDate,
+  formatFileDate,
+  formatFileSize,
+  formatLoanNo,
+  formatLoanPeriod,
+  humanizeLabel,
+  isAssetAlbumFile,
+  isAssetPdfFile,
+  isLinkedAlbumItemPdf,
+  isSoftwareSpec,
+  linkedAlbumItemCategory,
+  linkedAlbumItemUrl,
+  loanStatusLabel,
+  loanStatusTone,
+  parseDateOnly,
+  renderBarcodeOnSvg,
+  resolveAssetFileCategory,
+  resolveAssetFileLabel,
+  resolveAssetFileUrl,
+  resolveEffectiveStatus,
+  resolveNumericUserId,
+  resolveUserDisplayName,
+  toHistoryEntry,
+} from './asset-details.helpers';
 
 interface DetailItem {
   label: string;
@@ -77,29 +98,9 @@ interface WarrantyState {
   tone: WarrantyTone;
 }
 
-
-interface HistoryEntry {
-  id: number;
-  actor: string;
-  summary: string;
-  detail: string;
-  occurredAt: string;
-  relative: string;
-  exact: string;
-}
-
 const ACTIVITY_PAGE_SIZE = 10;
 const WARRANTY_WARNING_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-interface FileDetailItem {
-  fileId: string | number;
-  label: string;
-  fileName: string;
-  fileType: string;
-  url: string | null;
-  isAlbum?: boolean;
-}
 
 interface AssetLoanContractItem {
   borrower: string;
@@ -112,13 +113,6 @@ interface AssetLoanContractItem {
   returnDate: string | null;
   status: AssetLoanStatus;
 }
-
-type AssetFileCategory =
-  | 'document'
-  | 'image'
-  | 'spreadsheet'
-  | 'archive'
-  | 'other';
 
 @Component({
   selector: 'app-asset-details',
@@ -325,7 +319,7 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
 
     if (asset.assignedUserId) {
       const user = this.users().find(
-        (item) => this.resolveNumericUserId(item) === asset.assignedUserId,
+        (item) => resolveNumericUserId(item) === asset.assignedUserId,
       );
       if (user?.role?.trim()) {
         return user.role.trim();
@@ -389,14 +383,14 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     return stripLoanProfileRemark(asset.remark) || '';
   });
   readonly createdAtLabel = computed(() =>
-    this.formatDateTime(this.asset()?.createdAt ?? null),
+    formatDateTime(this.asset()?.createdAt ?? null),
   );
   readonly updatedAtLabel = computed(() =>
-    this.formatDateTime(this.asset()?.updatedAt ?? null),
+    formatDateTime(this.asset()?.updatedAt ?? null),
   );
   /** Warranty date plus a plain-language state, so "expired" never relies on colour alone. */
   readonly warrantyState = computed<WarrantyState>(() => {
-    const expiry = this.parseDateOnly(this.asset()?.warrantyExpiryDate);
+    const expiry = parseDateOnly(this.asset()?.warrantyExpiryDate);
     if (!expiry) {
       return { date: 'Not recorded', note: '', tone: 'none' };
     }
@@ -404,18 +398,18 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const days = Math.round((expiry.getTime() - today.getTime()) / DAY_MS);
-    const date = this.formatDate(this.asset()?.warrantyExpiryDate ?? null);
+    const date = formatDate(this.asset()?.warrantyExpiryDate ?? null);
 
     if (days < 0) {
-      return { date, note: `Expired ${this.describeDayCount(-days)} ago`, tone: 'danger' };
+      return { date, note: `Expired ${describeDayCount(-days)} ago`, tone: 'danger' };
     }
     if (days === 0) {
       return { date, note: 'Expires today', tone: 'warn' };
     }
     if (days <= WARRANTY_WARNING_DAYS) {
-      return { date, note: `Expires in ${this.describeDayCount(days)}`, tone: 'warn' };
+      return { date, note: `Expires in ${describeDayCount(days)}`, tone: 'warn' };
     }
-    return { date, note: `${this.describeDayCount(days)} left`, tone: 'ok' };
+    return { date, note: `${describeDayCount(days)} left`, tone: 'ok' };
   });
   /** The open loan this asset belongs to, if any (newest first). */
   readonly activeLoan = computed<AssetLoanContractItem | null>(
@@ -436,20 +430,20 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     this.fields().map((field) => {
       const value = this.displaySpecValue(field);
       return {
-        label: this.humanizeLabel(field.fieldLabel),
+        label: humanizeLabel(field.fieldLabel),
         value: value === '-' ? 'Not set' : value,
         isEmpty: value === '-',
       };
     }),
   );
   readonly hardwareSpecItems = computed<SpecDetailItem[]>(() =>
-    this.specItems().filter((item) => !this.isSoftwareSpec(item.label)),
+    this.specItems().filter((item) => !isSoftwareSpec(item.label)),
   );
   readonly softwareLicenseSpecItems = computed<SpecDetailItem[]>(() =>
-    this.specItems().filter((item) => this.isSoftwareSpec(item.label)),
+    this.specItems().filter((item) => isSoftwareSpec(item.label)),
   );
   readonly historyEntries = computed<HistoryEntry[]>(() =>
-    this.activities().map((activity) => this.toHistoryEntry(activity)),
+    this.activities().map((activity) => toHistoryEntry(activity)),
   );
   readonly hasMoreActivities = computed(
     () => this.activities().length < this.activitiesTotal(),
@@ -465,12 +459,12 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     return [
       {
         fileId: asset.fileId,
-        label: this.resolveAssetFileLabel(asset, linkedFile),
+        label: resolveAssetFileLabel(asset, linkedFile),
         fileName:
           linkedFile?.fileName?.trim() ||
-          this.resolveAssetFileLabel(asset, linkedFile),
+          resolveAssetFileLabel(asset, linkedFile),
         fileType: linkedFile?.fileType?.trim() || '',
-        url: this.resolveAssetFileUrl(asset, linkedFile),
+        url: resolveAssetFileUrl(asset, linkedFile),
         isAlbum: (linkedFile?.images?.length ?? 0) > 1,
       },
     ];
@@ -493,6 +487,21 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     );
     return items[index];
   });
+
+  // Used by the template.
+  readonly badgeTone = badgeTone;
+  readonly editAssetLink = editAssetLink;
+  readonly formatDueDate = formatDueDate;
+  readonly isAssetAlbumFile = isAssetAlbumFile;
+  readonly linkedAlbumItemCategory = linkedAlbumItemCategory;
+  readonly isLinkedAlbumItemPdf = isLinkedAlbumItemPdf;
+  readonly formatFileSize = formatFileSize;
+  readonly formatFileDate = formatFileDate;
+  readonly loanStatusTone = loanStatusTone;
+  readonly loanStatusLabel = loanStatusLabel;
+  readonly resolveAssetFileCategory = resolveAssetFileCategory;
+  readonly isAssetPdfFile = isAssetPdfFile;
+  readonly formatDateTime = formatDateTime;
 
   ngOnInit(): void {
     const realtimeSubscription = this.realtimeService.events$.subscribe(
@@ -534,51 +543,9 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     this.clearBarcodeCopiedTimer();
   }
 
-  /** Fixed badge mapping: blue on loan, amber in repair, red damaged or lost. */
-  badgeTone(status: AssetStatus): string {
-    switch (status) {
-      case 'Loaned':
-        return 'app-badge--info';
-      case 'In Repair':
-        return 'app-badge--warning';
-      case 'Damaged':
-      case 'Lost':
-        return 'app-badge--danger';
-      case 'In Storage':
-        return 'app-badge--success';
-      default:
-        return '';
-    }
-  }
-
-  statusTone(status: AssetStatus): string {
-    switch (status) {
-      case 'Loaned':
-        return 'status-loaned';
-      case 'In Repair':
-        return 'status-repair';
-      case 'Damaged':
-      case 'Lost':
-        return 'status-danger';
-      case 'Disposed':
-        return 'status-muted';
-      case 'In Storage':
-      default:
-        return 'status-storage';
-    }
-  }
-
   logout(): void {
     this.authService.logout();
     void this.router.navigateByUrl('/auth');
-  }
-
-  editAssetLink(asset: AssetRecord): (string | number)[] {
-    return ['/assets/types', asset.assetTypeId, 'assets', asset.assetId, 'edit'];
-  }
-
-  formatDueDate(value: string): string {
-    return this.formatDate(value);
   }
 
   loadMoreActivities(): void {
@@ -611,10 +578,6 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     this.openFilePreview(file.url);
   }
 
-  isAssetAlbumFile(file: FileDetailItem): boolean {
-    return Boolean(file.isAlbum);
-  }
-
   openLinkedAlbumDetails(): void {
     this.linkedAlbumSelectedIndex.set(0);
     this.isLinkedAlbumModalOpen.set(true);
@@ -628,52 +591,20 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     this.linkedAlbumSelectedIndex.set(index);
   }
 
-  linkedAlbumItemCategory(item: AssetAlbumItem): AssetFileCategory {
-    return this.resolveAssetFileCategory({
-      fileId: 0,
-      label: item.fileName ?? '',
-      fileName: item.fileName ?? '',
-      fileType: item.fileType ?? '',
-      url: null,
-    });
-  }
-
-  isLinkedAlbumItemPdf(item: AssetAlbumItem): boolean {
-    const fileName = item.fileName?.trim().toLowerCase() ?? '';
-    const fileType = item.fileType?.trim().toLowerCase() ?? '';
-    return fileName.endsWith('.pdf') || fileType.includes('pdf');
-  }
-
-  linkedAlbumItemUrl(item: AssetAlbumItem): string | null {
-    return this.resolveLinkedFileItemUrl(item);
-  }
-
   linkedAlbumPreviewUrl(item: AssetAlbumItem): SafeResourceUrl | null {
-    const itemUrl = this.linkedAlbumItemUrl(item);
+    const itemUrl = linkedAlbumItemUrl(item);
     if (!itemUrl) {
       return null;
     }
 
-    const previewUrl = this.isLinkedAlbumItemPdf(item)
+    const previewUrl = isLinkedAlbumItemPdf(item)
       ? `${itemUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`
       : itemUrl;
     return this.sanitizer.bypassSecurityTrustResourceUrl(previewUrl);
   }
 
-  canPreviewLinkedAlbumItemInline(item: AssetAlbumItem): boolean {
-    const url = this.linkedAlbumItemUrl(item);
-    if (!url) {
-      return false;
-    }
-
-    return (
-      this.linkedAlbumItemCategory(item) === 'image' ||
-      this.isLinkedAlbumItemPdf(item)
-    );
-  }
-
   openLinkedAlbumItem(item: AssetAlbumItem): void {
-    const url = this.linkedAlbumItemUrl(item);
+    const url = linkedAlbumItemUrl(item);
     if (!url) {
       this.snackbar.warning('Unable to resolve file URL.');
       return;
@@ -682,123 +613,11 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     this.openFilePreview(url);
   }
 
-  formatFileSize(sizeInBytes: number | null | undefined): string {
-    if (!Number.isFinite(sizeInBytes) || (sizeInBytes ?? 0) <= 0) {
-      return '0 B';
-    }
-
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let size = sizeInBytes as number;
-    let unitIndex = 0;
-
-    while (size >= 1024 && unitIndex < units.length - 1) {
-      size /= 1024;
-      unitIndex += 1;
-    }
-
-    const precision = size >= 10 || unitIndex === 0 ? 0 : 1;
-    return `${size.toFixed(precision)} ${units[unitIndex]}`;
-  }
-
-  formatFileDate(value: string | null | undefined): string {
-    if (!value) {
-      return 'Unknown date';
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return 'Unknown date';
-    }
-
-    const day = date.toLocaleDateString('en-GB', { day: '2-digit' });
-    const month = date.toLocaleDateString('en-US', { month: 'short' });
-    const year = date.getFullYear();
-
-    return `${day}/${month}/${year}`;
-  }
-
   linkedAlbumOverviewSize(): number {
     return this.linkedAlbumItems().reduce(
       (total, item) => total + (item.fileSize ?? 0),
       0,
     );
-  }
-
-  loanStatusTone(status: AssetLoanStatus): string {
-    switch (status) {
-      case 'Returned':
-        return 'loan-status-returned';
-      case 'Overdue':
-        return 'loan-status-overdue';
-      case 'Cancelled':
-        return 'loan-status-cancelled';
-      case 'Active':
-      default:
-        return 'loan-status-active';
-    }
-  }
-
-  loanStatusLabel(status: AssetLoanStatus): string {
-    return getAssetLoanStatusLabel(status);
-  }
-
-  loanItemStatusLabel(status: AssetLoanItemStatus): string {
-    return getAssetLoanItemStatusLabel(status);
-  }
-
-  resolveAssetFileCategory(file: FileDetailItem): AssetFileCategory {
-    const raw = `${file.fileType} ${file.fileName} ${file.label}`.toLowerCase();
-
-    if (
-      raw.includes('pdf') ||
-      raw.includes('word') ||
-      raw.endsWith('.doc') ||
-      raw.endsWith('.docx') ||
-      raw.endsWith('.txt')
-    ) {
-      return 'document';
-    }
-
-    if (
-      raw.includes('image') ||
-      raw.endsWith('.png') ||
-      raw.endsWith('.jpg') ||
-      raw.endsWith('.jpeg') ||
-      raw.endsWith('.webp') ||
-      raw.endsWith('.svg')
-    ) {
-      return 'image';
-    }
-
-    if (
-      raw.includes('spreadsheet') ||
-      raw.includes('excel') ||
-      raw.endsWith('.xls') ||
-      raw.endsWith('.xlsx') ||
-      raw.endsWith('.csv')
-    ) {
-      return 'spreadsheet';
-    }
-
-    if (
-      raw.includes('zip') ||
-      raw.includes('rar') ||
-      raw.includes('7z') ||
-      raw.endsWith('.zip') ||
-      raw.endsWith('.rar') ||
-      raw.endsWith('.7z')
-    ) {
-      return 'archive';
-    }
-
-    return 'other';
-  }
-
-  isAssetPdfFile(file: FileDetailItem): boolean {
-    const fileName = file.fileName.trim().toLowerCase();
-    const fileType = file.fileType.trim().toLowerCase();
-
-    return fileName.endsWith('.pdf') || fileType.includes('pdf');
   }
 
   openBarcodePreview(): void {
@@ -929,91 +748,6 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  private resolveAssetFileLabel(
-    asset: AssetRecord,
-    linkedFile: AppFileRecord | null,
-  ): string {
-    const fileLabel = linkedFile?.fileLabel?.trim();
-    if (fileLabel) {
-      return fileLabel;
-    }
-
-    const fileName = linkedFile?.fileName?.trim();
-    if (fileName) {
-      return fileName;
-    }
-
-    const unknownAsset = asset as unknown as Record<string, unknown>;
-    const assetFileNameCandidates = [
-      unknownAsset['fileLabel'],
-      unknownAsset['fileName'],
-      unknownAsset['originalFileName'],
-    ];
-
-    for (const candidate of assetFileNameCandidates) {
-      if (typeof candidate === 'string' && candidate.trim()) {
-        return candidate.trim();
-      }
-    }
-
-    return `File #${asset.fileId}`;
-  }
-
-  private resolveAssetFileUrl(
-    asset: AssetRecord,
-    linkedFile: AppFileRecord | null,
-  ): string | null {
-    const publicUrl = linkedFile?.publicUrl?.trim();
-    if (publicUrl) {
-      return this.normalizeFileUrl(publicUrl);
-    }
-
-    const filePath = linkedFile?.filePath?.trim();
-    if (filePath) {
-      return this.normalizeFileUrl(filePath);
-    }
-
-    return null;
-  }
-
-  private resolveLinkedFileItemUrl(item: AssetAlbumItem): string | null {
-    const publicUrl = item.publicUrl?.trim();
-    if (publicUrl) {
-      return this.normalizeFileUrl(publicUrl);
-    }
-
-    const filePath = item.filePath?.trim();
-    if (filePath) {
-      return this.normalizeFileUrl(filePath);
-    }
-
-    return null;
-  }
-
-  private normalizeFileUrl(value: string): string | null {
-    const normalized = value.trim();
-    if (!normalized) {
-      return null;
-    }
-
-    if (/^https?:\/\//i.test(normalized)) {
-      return normalized;
-    }
-
-    const apiOrigin = new URL(environment.apiUrl).origin;
-    const normalizedRelativePath = normalized.replace(/^\/+/, '');
-
-    if (normalized.startsWith('/')) {
-      return `${apiOrigin}${normalized}`;
-    }
-
-    if (normalizedRelativePath.startsWith('api/')) {
-      return `${apiOrigin}/${normalizedRelativePath}`;
-    }
-
-    return `${environment.apiUrl}/${normalizedRelativePath}`;
-  }
-
   private openFilePreview(url: string): void {
     const previewWindow = window.open('about:blank', '_blank');
     if (!previewWindow) {
@@ -1037,7 +771,7 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
       case 'number':
         return spec.valueNumber === null ? '-' : String(spec.valueNumber);
       case 'date':
-        return this.formatDate(spec.valueDate);
+        return formatDate(spec.valueDate);
       case 'boolean':
         return spec.valueBoolean ? 'Yes' : 'No';
       case 'select':
@@ -1045,13 +779,6 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
       default:
         return spec.valueText || '-';
     }
-  }
-
-  private isSoftwareSpec(label: string): boolean {
-    // Word boundaries so labels like "Cost" or "Hostname" don't match "os".
-    return /\b(software|licen[cs]e|subscription|os|operating|key|version)\b/i.test(
-      label,
-    );
   }
 
   private displayAssetUser(
@@ -1073,77 +800,10 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
     }
 
     const user = this.users().find(
-      (user) => this.resolveNumericUserId(user) === userId,
+      (user) => resolveNumericUserId(user) === userId,
     );
 
-    return user ? this.resolveUserDisplayName(user) : `User #${userId}`;
-  }
-
-  private resolveUserDisplayName(user: AuthUser): string {
-    const fullName = [user.firstName, user.lastName]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
-
-    return user.fullName || user.name || fullName || user.username;
-  }
-
-  private resolveNumericUserId(
-    user: AuthUser | null | undefined,
-  ): number | null {
-    if (!user) {
-      return null;
-    }
-
-    const directUserId = this.toPositiveInteger(
-      (user as { userId?: unknown }).userId,
-    );
-    if (directUserId) {
-      return directUserId;
-    }
-
-    return this.toPositiveInteger((user as { id?: unknown }).id);
-  }
-
-  private toPositiveInteger(value: unknown): number | null {
-    if (typeof value === 'number') {
-      return Number.isInteger(value) && value > 0 ? value : null;
-    }
-
-    if (typeof value === 'string') {
-      const numericValue = Number(value.trim());
-      return Number.isInteger(numericValue) && numericValue > 0
-        ? numericValue
-        : null;
-    }
-
-    return null;
-  }
-
-  private formatDate(value: string | null): string {
-    if (!value) {
-      return '-';
-    }
-
-    return new Intl.DateTimeFormat('en', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(value));
-  }
-
-  formatDateTime(value: string | null): string {
-    if (!value) {
-      return '-';
-    }
-
-    return new Intl.DateTimeFormat('en', {
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(value));
+    return user ? resolveUserDisplayName(user) : `User #${userId}`;
   }
 
   private queueBarcodeRender(): void {
@@ -1168,7 +828,7 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
 
     const inlineSvg = this.inlineBarcodePreviewElement?.nativeElement;
     if (inlineSvg) {
-      this.renderBarcodeOnSvg(inlineSvg, barcode, {
+      renderBarcodeOnSvg(inlineSvg, barcode, {
         displayValue: true,
         fontSize: 11,
         height: 44,
@@ -1182,7 +842,7 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const rendered = this.renderBarcodeOnSvg(modalSvg, barcode, {
+    const rendered = renderBarcodeOnSvg(modalSvg, barcode, {
       displayValue: true,
       fontSize: 16,
       height: 72,
@@ -1193,36 +853,6 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
       this.barcodePreviewError.set('');
     } else {
       this.barcodePreviewError.set('Unable to render barcode.');
-    }
-  }
-
-  private renderBarcodeOnSvg(
-    svg: SVGSVGElement,
-    barcode: string,
-    options: {
-      displayValue: boolean;
-      fontSize: number;
-      height: number;
-      margin: number;
-      width: number;
-    },
-  ): boolean {
-    try {
-      JsBarcode(svg, barcode, {
-        background: '#ffffff',
-        displayValue: options.displayValue,
-        font: 'monospace',
-        fontOptions: '600',
-        fontSize: options.fontSize,
-        height: options.height,
-        lineColor: '#0f172a',
-        margin: options.margin,
-        width: options.width,
-      });
-      return true;
-    } catch {
-      svg.innerHTML = '';
-      return false;
     }
   }
 
@@ -1330,17 +960,17 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
                       `Profile #${loan.borrowerProfileId}`,
                     dueDate: loan.endLoanDate || null,
                     extensionSummary: extensionInfo
-                      ? `Extended from ${this.formatDate(extensionInfo.previousEndLoanDate)}`
+                      ? `Extended from ${formatDate(extensionInfo.previousEndLoanDate)}`
                       : '',
                     itemStatus: loanItem.itemStatus,
                     loanId: loan.assetLoanId,
-                    loanNo: this.formatLoanNo(loan.assetLoanId),
-                    loanPeriod: this.formatLoanPeriod(
+                    loanNo: formatLoanNo(loan.assetLoanId),
+                    loanPeriod: formatLoanPeriod(
                       loan.startLoanDate,
                       loan.endLoanDate,
                     ),
                     returnDate: loanItem.returnDate,
-                    status: this.resolveEffectiveStatus(loan),
+                    status: resolveEffectiveStatus(loan),
                   } satisfies AssetLoanContractItem;
                 })
                 .filter((loanItem): loanItem is AssetLoanContractItem =>
@@ -1363,47 +993,6 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
           this.loanContractsError.set('Unable to load loan contracts.');
         },
       });
-  }
-
-  private resolveEffectiveStatus(loan: AssetLoanRecord): AssetLoanStatus {
-    return resolveAssetLoanStatus(loan);
-  }
-
-  private formatLoanNo(assetLoanId: number): string {
-    return `LN-${String(assetLoanId).padStart(5, '0')}`;
-  }
-
-  private formatLoanPeriod(startLoanDate: string, endLoanDate: string): string {
-    const start = this.parseDateOnly(startLoanDate);
-    const end = this.parseDateOnly(endLoanDate);
-    if (!start || !end) {
-      return '-';
-    }
-
-    const sameYear = start.getFullYear() === end.getFullYear();
-    const sameMonth = sameYear && start.getMonth() === end.getMonth();
-    const monthDayFormatter = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-    });
-    const monthDayYearFormatter = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-
-    if (sameMonth) {
-      const monthLabel = new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-      }).format(start);
-      return `${monthLabel} ${start.getDate()}-${end.getDate()}, ${start.getFullYear()}`;
-    }
-
-    if (sameYear) {
-      return `${monthDayFormatter.format(start)} - ${monthDayYearFormatter.format(end)}`;
-    }
-
-    return `${monthDayYearFormatter.format(start)} - ${monthDayYearFormatter.format(end)}`;
   }
 
   private loadActivities(assetId: number, page: number): void {
@@ -1447,121 +1036,5 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
           this.activitiesError.set('Unable to load history.');
         },
       });
-  }
-
-  private toHistoryEntry(activity: ActivityLogItem): HistoryEntry {
-    const metadata = activity.metadata ?? {};
-    const changedFields = Array.isArray(metadata['changedFields'])
-      ? (metadata['changedFields'] as unknown[])
-          .filter((field): field is string => typeof field === 'string')
-          .map(fieldNameToWords)
-      : [];
-    const previousStatus =
-      typeof metadata['previousStatus'] === 'string'
-        ? metadata['previousStatus']
-        : '';
-
-    let summary: string;
-    let detail = '';
-    switch (activity.action) {
-      case 'created':
-        summary = 'Created the asset';
-        break;
-      case 'deleted':
-        summary = 'Deleted the asset';
-        break;
-      case 'updated':
-        if (previousStatus && activity.status) {
-          summary = `Changed status from ${previousStatus} to ${activity.status}`;
-        } else {
-          summary = 'Updated details';
-        }
-        if (changedFields.length > 0) {
-          detail = changedFields.join(', ');
-        }
-        break;
-      case 'assigned':
-        summary = 'Loaned out';
-        break;
-      case 'returned':
-        summary = 'Returned';
-        break;
-      case 'marked_overdue':
-        summary = 'Loan marked overdue';
-        break;
-      default:
-        summary = this.humanizeLabel(activity.action);
-    }
-
-    return {
-      id: activity.activityLogId,
-      actor: activity.actorName?.trim() || 'System',
-      summary,
-      detail,
-      occurredAt: activity.occurredAt,
-      relative: this.formatRelativeTime(activity.occurredAt),
-      exact: this.formatDateTime(activity.occurredAt),
-    };
-  }
-
-  /** `RAM_16` → "RAM 16", `warranty_expiry_date` → "Warranty expiry date"; clean labels pass through. */
-  private humanizeLabel(value: string): string {
-    const normalized = value.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!normalized) {
-      return value;
-    }
-
-    return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-  }
-
-  private describeDayCount(days: number): string {
-    if (days >= 60) {
-      const months = Math.round(days / 30);
-      return `${months} months`;
-    }
-
-    return days === 1 ? '1 day' : `${days} days`;
-  }
-
-  private formatRelativeTime(value: string | null): string {
-    if (!value) {
-      return '-';
-    }
-
-    const time = new Date(value).getTime();
-    if (Number.isNaN(time)) {
-      return '-';
-    }
-
-    const seconds = Math.round((Date.now() - time) / 1000);
-    const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-    if (seconds < 60) {
-      return 'just now';
-    }
-    if (seconds < 3600) {
-      return formatter.format(-Math.floor(seconds / 60), 'minute');
-    }
-    if (seconds < 86400) {
-      return formatter.format(-Math.floor(seconds / 3600), 'hour');
-    }
-    if (seconds < 86400 * 30) {
-      return formatter.format(-Math.floor(seconds / 86400), 'day');
-    }
-
-    return this.formatDate(value);
-  }
-
-  private parseDateOnly(value: string | null | undefined): Date | null {
-    if (!value) {
-      return null;
-    }
-
-    const date = new Date(`${value.slice(0, 10)}T00:00:00`);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-
-    date.setHours(0, 0, 0, 0);
-    return date;
   }
 }

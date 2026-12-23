@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
@@ -16,7 +16,6 @@ import {
   LucideToggleLeft,
   LucideType,
 } from '@lucide/angular';
-import { environment } from '../../../../../environments/environment';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AppLoadingComponent } from '../../../../shared/components/app-loading/app-loading.component';
@@ -30,7 +29,6 @@ import { SidebarComponent } from '../../../../shared/layout/sidebar/sidebar.comp
 import { TopbarComponent } from '../../../../shared/layout/topbar/topbar.component';
 import { SnackbarService } from '../../../../shared/services/snackbar.service';
 import {
-  AssetCategoryIcon,
   AssetProduct,
   AssetProductCreatePayload,
   AssetTypeField,
@@ -41,11 +39,23 @@ import {
 import { AssetsApiService } from '../../services/assets-api.service';
 import {
   DEFAULT_BARCODE_PREFIX,
-  getAssetTypeBarcodePrefix,
   normalizeBarcodePrefix,
   setAssetTypeBarcodePrefix,
 } from '../../utils/barcode-prefix.utils';
 import { AppButtonDirective } from '../../../../shared/components/app-button/app-button.directive';
+import {
+  ASSET_STATUSES,
+  assetTypeAssetsLabel,
+  assetTypeBarcodePrefix,
+  assetTypeBuiltInIcon,
+  assetTypeInitials,
+  getErrorMessage,
+  hasOptions,
+  optionsPreview,
+  resolveAssetTypeImageUrl,
+  toFieldKey,
+  toPositiveInteger,
+} from './custom.helpers';
 
 const ASSET_FIELD_TYPES: Array<{
   value: AssetTypeFieldType;
@@ -57,41 +67,6 @@ const ASSET_FIELD_TYPES: Array<{
   { value: 'boolean', label: 'Boolean' },
   { value: 'select', label: 'Select' },
 ];
-
-const ASSET_STATUSES = [
-  'In Storage',
-  'Loaned',
-  'In Repair',
-  'Damaged',
-  'Lost',
-  'Disposed',
-] as const;
-
-const CATEGORY_ICON_BY_NAME: Record<string, AssetCategoryIcon> = {
-  router: 'router',
-  switch: 'switch',
-  'access point': 'accessPoint',
-  laptop: 'laptop',
-  desktop: 'desktop',
-  firewall: 'firewall',
-  monitor: 'monitor',
-  'network device': 'networkDevice',
-  projector: 'projector',
-  printer: 'printer',
-  server: 'server',
-  ups: 'ups',
-  workstation: 'workstation',
-  workstations: 'workstation',
-  'adobe cc': 'creativeCloud',
-  'adobe creative cloud': 'creativeCloud',
-  'microsoft 365': 'microsoft',
-  figma: 'figma',
-  zoom: 'video',
-  'windows server': 'windows',
-  antivirus: 'shield',
-  autocad: 'cad',
-  github: 'github',
-};
 
 type DeleteDialogState =
   | {
@@ -305,10 +280,18 @@ export class CustomComponent implements OnInit {
     })).filter((status) => status.value > 0),
   );
 
+  // Used by the template.
+  readonly optionsPreview = optionsPreview;
+  readonly assetTypeAssetsLabel = assetTypeAssetsLabel;
+  readonly hasOptions = hasOptions;
+  readonly assetTypeBarcodePrefix = assetTypeBarcodePrefix;
+  readonly assetTypeInitials = assetTypeInitials;
+  readonly assetTypeBuiltInIcon = assetTypeBuiltInIcon;
+
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
-      const assetTypeId = this.toPositiveInteger(params.get('assetTypeId'));
-      const productId = this.toPositiveInteger(params.get('productId'));
+      const assetTypeId = toPositiveInteger(params.get('assetTypeId'));
+      const productId = toPositiveInteger(params.get('productId'));
       this.routeAssetTypeId.set(assetTypeId);
       this.routeProductId.set(productId);
 
@@ -401,15 +384,8 @@ export class CustomComponent implements OnInit {
     this.mobileShowsDetail.set(false);
   }
 
-  /** "Windows, macOS, Linux +1" for select fields. */
-  optionsPreview(field: AssetTypeField): string {
-    const options = field.options ?? [];
-    const shown = options.slice(0, 3).join(', ');
-    return options.length > 3 ? `${shown} +${options.length - 3}` : shown;
-  }
-
   handleAssetTypeSelectionChange(value: unknown): void {
-    const assetTypeId = this.toPositiveInteger(value);
+    const assetTypeId = toPositiveInteger(value);
     if (!assetTypeId) {
       return;
     }
@@ -492,7 +468,7 @@ export class CustomComponent implements OnInit {
           this.editingAssetTypeId.set(record.assetTypeId);
           this.editingAssetTypeVersion.set(record.version ?? null);
           this.assetTypeForm.name = record.name;
-          this.assetTypeForm.barcodePrefix = this.assetTypeBarcodePrefix(
+          this.assetTypeForm.barcodePrefix = assetTypeBarcodePrefix(
             record.assetTypeId,
           );
           this.isPreparingTypeForm.set(false);
@@ -501,11 +477,11 @@ export class CustomComponent implements OnInit {
           this.editingAssetTypeId.set(assetType.assetType.assetTypeId);
           this.editingAssetTypeVersion.set(null);
           this.assetTypeForm.name = assetType.assetType.name;
-          this.assetTypeForm.barcodePrefix = this.assetTypeBarcodePrefix(
+          this.assetTypeForm.barcodePrefix = assetTypeBarcodePrefix(
             assetType.assetType.assetTypeId,
           );
           this.assetTypeFormError.set(
-            this.getErrorMessage(error, 'Unable to load asset type details.'),
+            getErrorMessage(error, 'Unable to load asset type details.'),
           );
           this.isPreparingTypeForm.set(false);
         },
@@ -575,7 +551,7 @@ export class CustomComponent implements OnInit {
       error: (error) => {
         this.isSavingAssetType.set(false);
         this.assetTypeFormError.set(
-          this.getErrorMessage(error, 'Unable to save asset type.'),
+          getErrorMessage(error, 'Unable to save asset type.'),
         );
       },
     });
@@ -713,7 +689,7 @@ export class CustomComponent implements OnInit {
       error: (error) => {
         this.isSavingField.set(false);
         this.fieldFormError.set(
-          this.getErrorMessage(error, 'Unable to save custom field.'),
+          getErrorMessage(error, 'Unable to save custom field.'),
         );
       },
     });
@@ -816,7 +792,7 @@ export class CustomComponent implements OnInit {
       error: (error) => {
         this.isSavingProduct.set(false);
         this.productFormError.set(
-          this.getErrorMessage(error, 'Unable to save product.'),
+          getErrorMessage(error, 'Unable to save product.'),
         );
       },
     });
@@ -899,7 +875,7 @@ export class CustomComponent implements OnInit {
           error: (error) => {
             this.isDeleting.set(false);
             this.deleteError.set(
-              this.getErrorMessage(error, 'Unable to delete asset type.'),
+              getErrorMessage(error, 'Unable to delete asset type.'),
             );
           },
         });
@@ -921,7 +897,7 @@ export class CustomComponent implements OnInit {
             error: (error) => {
               this.isDeleting.set(false);
               this.deleteError.set(
-                this.getErrorMessage(error, 'Unable to delete custom field.'),
+                getErrorMessage(error, 'Unable to delete custom field.'),
               );
             },
           });
@@ -940,7 +916,7 @@ export class CustomComponent implements OnInit {
           error: (error) => {
             this.isDeleting.set(false);
             this.deleteError.set(
-              this.getErrorMessage(error, 'Unable to delete product.'),
+              getErrorMessage(error, 'Unable to delete product.'),
             );
           },
         });
@@ -1002,10 +978,6 @@ export class CustomComponent implements OnInit {
     return this.currencyFormatter.format(cost);
   }
 
-  assetTypeAssetsLabel(totalItems: number): string {
-    return `${totalItems} asset${totalItems === 1 ? '' : 's'}`;
-  }
-
   assetTypeFieldLabel(assetTypeId: number): string {
     const count = this.assetTypeConfigCounts()[assetTypeId]?.fields ?? 0;
     return `${count} field${count === 1 ? '' : 's'}`;
@@ -1014,17 +986,6 @@ export class CustomComponent implements OnInit {
   assetTypeProductLabel(assetTypeId: number): string {
     const count = this.assetTypeConfigCounts()[assetTypeId]?.products ?? 0;
     return `${count} product${count === 1 ? '' : 's'}`;
-  }
-
-  statusCount(
-    assetType: AssetTypeSummaryResponse | null,
-    status: (typeof ASSET_STATUSES)[number],
-  ): number {
-    return assetType?.statusCounts[status] ?? 0;
-  }
-
-  hasOptions(field: AssetTypeField): boolean {
-    return Array.isArray(field.options) && field.options.length > 0;
   }
 
   isGridFieldEnabled(fieldId: number): boolean {
@@ -1110,7 +1071,7 @@ export class CustomComponent implements OnInit {
 
           this.gridFieldIds.set(previousGridFieldIds);
           this.gridFieldConfigError.set(
-            this.getErrorMessage(
+            getErrorMessage(
               error,
               'Unable to update the grid card fields.',
             ),
@@ -1126,10 +1087,6 @@ export class CustomComponent implements OnInit {
     }
   }
 
-  assetTypeBarcodePrefix(assetTypeId: number): string {
-    return getAssetTypeBarcodePrefix(assetTypeId);
-  }
-
   handleAssetTypeBarcodePrefixChange(value: string): void {
     this.assetTypeForm.barcodePrefix = normalizeBarcodePrefix(value);
     this.assetTypeFormError.set('');
@@ -1141,29 +1098,7 @@ export class CustomComponent implements OnInit {
       return null;
     }
 
-    return this.resolveAssetTypeImageUrl(assetType);
-  }
-
-  assetTypeInitials(name: string): string {
-    const tokens = name
-      .trim()
-      .split(/\s+/)
-      .map((token) => token.replace(/[^a-z0-9]/gi, ''))
-      .filter(Boolean);
-
-    if (tokens.length === 0) {
-      return '?';
-    }
-
-    if (tokens.length === 1) {
-      return tokens[0].slice(0, 2).toUpperCase();
-    }
-
-    return `${tokens[0][0] ?? ''}${tokens[1][0] ?? ''}`.toUpperCase();
-  }
-
-  assetTypeBuiltInIcon(name: string): AssetCategoryIcon | null {
-    return CATEGORY_ICON_BY_NAME[name.trim().toLowerCase()] ?? null;
+    return resolveAssetTypeImageUrl(assetType);
   }
 
   markAssetTypeIconFailed(assetTypeId: number): void {
@@ -1227,7 +1162,7 @@ export class CustomComponent implements OnInit {
         this.fields.set([]);
         this.products.set([]);
         this.loadError.set(
-          this.getErrorMessage(error, 'Unable to load custom configuration.'),
+          getErrorMessage(error, 'Unable to load custom configuration.'),
         );
         this.isLoading.set(false);
         this.isRefreshingTypes.set(false);
@@ -1266,7 +1201,7 @@ export class CustomComponent implements OnInit {
 
         this.selectedAssetTypeVersion.set(null);
         this.gridFieldConfigError.set(
-          this.getErrorMessage(
+          getErrorMessage(
             error,
             'Unable to load the grid card field settings.',
           ),
@@ -1365,7 +1300,7 @@ export class CustomComponent implements OnInit {
 
         this.fields.set([]);
         this.fieldLoadError.set(
-          this.getErrorMessage(error, 'Unable to load custom fields.'),
+          getErrorMessage(error, 'Unable to load custom fields.'),
         );
         this.isFieldsLoading.set(false);
       },
@@ -1401,7 +1336,7 @@ export class CustomComponent implements OnInit {
 
         this.products.set([]);
         this.productLoadError.set(
-          this.getErrorMessage(error, 'Unable to load products.'),
+          getErrorMessage(error, 'Unable to load products.'),
         );
         this.isProductsLoading.set(false);
       },
@@ -1410,7 +1345,7 @@ export class CustomComponent implements OnInit {
 
   private buildFieldPayload(): AssetTypeFieldCreatePayload | null {
     const fieldLabel = this.fieldForm.fieldLabel.trim();
-    const fieldKey = this.toFieldKey(fieldLabel);
+    const fieldKey = toFieldKey(fieldLabel);
     const editingFieldId = this.editingFieldId();
 
     if (!fieldLabel) {
@@ -1527,51 +1462,6 @@ export class CustomComponent implements OnInit {
     this.productForm.cost = null;
   }
 
-  private getErrorMessage(error: unknown, fallbackMessage: string): string {
-    if (error instanceof HttpErrorResponse) {
-      const validationErrors = Array.isArray(error.error?.errors)
-        ? error.error.errors
-            .map((item: { message?: unknown }) =>
-              typeof item.message === 'string' ? item.message : '',
-            )
-            .filter(Boolean)
-        : [];
-
-      if (validationErrors.length > 0) {
-        return validationErrors.join(' ');
-      }
-
-      if (
-        typeof error.error?.message === 'string' &&
-        error.error.message.trim().length > 0
-      ) {
-        return error.error.message.trim();
-      }
-    }
-
-    return fallbackMessage;
-  }
-
-  private resolveAssetTypeImageUrl(
-    summary: AssetTypeSummaryResponse,
-  ): string | null {
-    const assetType = summary.assetType;
-    const directCandidates = [
-      assetType.iconUrl,
-      assetType.imageUrl,
-      assetType.fileUrl,
-    ];
-
-    for (const candidate of directCandidates) {
-      const normalized = this.normalizeImageUrl(candidate);
-      if (normalized) {
-        return normalized;
-      }
-    }
-
-    return null;
-  }
-
   private updateAssetTypeConfigCounts(
     assetTypeId: number,
     counts: { fields?: number; products?: number },
@@ -1583,63 +1473,6 @@ export class CustomComponent implements OnInit {
         ...counts,
       },
     }));
-  }
-
-  private normalizeImageUrl(value: unknown): string | null {
-    if (typeof value !== 'string') {
-      return null;
-    }
-
-    const normalized = value.trim();
-    if (!normalized) {
-      return null;
-    }
-
-    if (/^https?:\/\//i.test(normalized)) {
-      return normalized;
-    }
-
-    const apiOrigin = new URL(environment.apiUrl).origin;
-    const normalizedRelativePath = normalized.replace(/^\/+/, '');
-
-    if (normalized.startsWith('/')) {
-      return `${apiOrigin}${normalized}`;
-    }
-
-    if (normalizedRelativePath.startsWith('api/')) {
-      return `${apiOrigin}/${normalizedRelativePath}`;
-    }
-
-    return `${environment.apiUrl}/${normalizedRelativePath}`;
-  }
-
-  private toFieldKey(value: string): string {
-    return value
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .replace(/^[^a-z]+/, '');
-  }
-
-  private toPositiveInteger(value: unknown): number | null {
-    if (typeof value === 'number') {
-      return Number.isInteger(value) && value > 0 ? value : null;
-    }
-
-    if (typeof value === 'string') {
-      const trimmedValue = value.trim();
-      if (!trimmedValue) {
-        return null;
-      }
-
-      const numericValue = Number(trimmedValue);
-      return Number.isInteger(numericValue) && numericValue > 0
-        ? numericValue
-        : null;
-    }
-
-    return null;
   }
 
   private applyRouteProductSelection(): void {

@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -15,8 +15,6 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-
-import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LocationContextService } from '../../../../core/location/location-context.service';
 import { RealtimeService } from '../../../../core/realtime/realtime.service';
@@ -36,11 +34,9 @@ import {
   AssetTypeSummaryResponse,
 } from '../../../assets/models/asset-view.models';
 import {
-  AppFileAlbumItem,
   AppFileRecord,
   AssetListPage,
   FileListPage,
-  FileSoftwareLicenseRecord,
   FilesApiService,
 } from '../../services/files-api.service';
 import {
@@ -49,32 +45,64 @@ import {
   SoftwareLicensesApiService,
 } from '../../../licenses/services/software-licenses-api.service';
 import { AppButtonDirective } from '../../../../shared/components/app-button/app-button.directive';
-
-type FileFilter =
-  | 'all'
-  | 'document'
-  | 'image'
-  | 'spreadsheet'
-  | 'archive'
-  | 'other';
+import {
+  ASSET_ASSIGNMENT_PAGE_SIZE,
+  type AlbumItemId,
+  type AlbumPreviewItem,
+  type FileDetailRecord,
+  type FileFilter,
+  type FileListItem,
+  type PendingUploadFile,
+  SUPPORTED_FILE_EXTENSIONS,
+  albumPreviewItemLabel,
+  albumPreviewItemMeta,
+  assetTypeOptionLabel,
+  assignmentFileLabel,
+  buildAlbumItems,
+  buildDefaultUploadLabel,
+  createdDateLabel,
+  detailItemCountLabel,
+  detailKindLabel,
+  emptyAssetListPage,
+  extractLockedExtensionForRename,
+  fileDateLabel,
+  filePrimaryLabel,
+  fileSecondaryLabel,
+  formatSize,
+  isAlbumFile,
+  isPdfAlbumItem,
+  isPdfFile,
+  isPositiveFileId,
+  isSupportedFile,
+  modifiedDateLabel,
+  normalizeRenameDraft,
+  pendingUploadCategory,
+  resolveAlbumItemCategory,
+  resolveAlbumItemTypeLabel,
+  resolveAlbumItemUrl,
+  resolveEditableFileName,
+  resolveErrorMessage,
+  resolveFileCategory,
+  resolveFileTypeLabel,
+  resolveFileUrl,
+  resolveInitialAssetTypeId,
+  resolveLinkedAssetCount,
+  resolveLinkedSoftwareCount,
+  resolveNumericUserId,
+  resolvePreviewUrl,
+  revokePendingPreviewUrls,
+  softwareLicenseLabel,
+  sortAssignmentAssetTypes,
+  sortFiles,
+  toFileDetailRecord,
+  toFileListItem,
+} from './files.helpers';
 type FileAction =
   | 'view-details'
   | 'manage-links'
   | 'rename'
   | 'delete';
 type AssignmentMode = 'asset' | 'software';
-
-interface FileListItem extends AppFileRecord {
-  linkedAssetCount: number | null;
-  linkedRecordCount: number | null;
-  linkedSoftwareCount: number | null;
-}
-
-interface PendingUploadFile {
-  file: File;
-  isSupported: boolean;
-  previewUrl: string | null;
-}
 
 interface PendingReassignmentConfirmation {
   mode: AssignmentMode;
@@ -85,43 +113,16 @@ interface PendingReassignmentConfirmation {
   confirmLabel: string;
 }
 
-type AlbumItemId = number | string;
-
-interface AlbumPreviewItem {
-  imageId: AlbumItemId | null;
-  fileName: string;
-  filePath: string | null;
-  publicUrl: string | null;
-  fileSize: number | null;
-  fileType: string | null;
-  uploadedAt: string | null;
-  order: number | null;
-}
-
-interface FileDetailRecord extends FileListItem {
-  assets: AssetRecord[];
-  softwareLicenses: FileSoftwareLicenseRecord[];
-}
-
 type AssignmentSoftwareLicenseRecord = Pick<
   SoftwareLicenseRecord,
   'softwareLicenseId' | 'softwareName' | 'softwareVersion' | 'fileId' | 'version'
 >;
 
-const SUPPORTED_FILE_EXTENSIONS = new Set(['pdf', 'png', 'jpg', 'jpeg']);
-
 const MAX_FILES_PER_UPLOAD = 10;
 const FILES_PAGE_SIZE = 10;
-const ASSET_ASSIGNMENT_PAGE_SIZE = 10;
 const SOFTWARE_ASSIGNMENT_PAGE_SIZE = 10;
 
 const SUPPORTED_FILE_TYPES_LABEL = '.jpg, .png, .pdf';
-
-const SUPPORTED_FILE_MIME_TYPES = new Set([
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-]);
 
 @Component({
   imports: [AppButtonDirective, 
@@ -276,7 +277,7 @@ export class FilesComponent implements OnDestroy {
 
   readonly assetTypeFilterOptions = computed<SelectOption[]>(() =>
     this.assignmentAssetTypes().map((summary) => ({
-      label: this.assetTypeOptionLabel(summary),
+      label: assetTypeOptionLabel(summary),
       value: summary.assetType.assetTypeId,
     })),
   );
@@ -290,7 +291,7 @@ export class FilesComponent implements OnDestroy {
     }
 
     return sourceFiles.filter(
-      (file) => this.resolveFileCategory(file) === currentFilter,
+      (file) => resolveFileCategory(file) === currentFilter,
     );
   });
   readonly visibleFiles = computed(() => {
@@ -318,18 +319,18 @@ export class FilesComponent implements OnDestroy {
 
     const file =
       this.files().find((item) => item.fileId === detailFileId) ?? null;
-    return file ? this.toFileDetailRecord(file) : null;
+    return file ? toFileDetailRecord(file) : null;
   });
   readonly isAlbumPreviewOpen = computed(() =>
     Boolean(this.albumPreviewFile()),
   );
   readonly albumPreviewItems = computed<AlbumPreviewItem[]>(() => {
     const file = this.albumPreviewFile();
-    return file ? this.buildAlbumItems(file) : [];
+    return file ? buildAlbumItems(file) : [];
   });
   readonly detailAlbumItems = computed<AlbumPreviewItem[]>(() => {
     const file = this.detailSourceFile();
-    return file ? this.buildAlbumItems(file) : [];
+    return file ? buildAlbumItems(file) : [];
   });
   readonly selectedDetailAlbumItem = computed<AlbumPreviewItem | null>(() => {
     const items = this.detailAlbumItems();
@@ -466,6 +467,27 @@ export class FilesComponent implements OnDestroy {
   readonly querySelectedFileId = signal<number | null>(null);
 
   superAdminLocationFilter: number | null = null;
+
+  // Used by the template.
+  readonly pendingUploadCategory = pendingUploadCategory;
+  readonly isAlbumFile = isAlbumFile;
+  readonly filePrimaryLabel = filePrimaryLabel;
+  readonly fileSecondaryLabel = fileSecondaryLabel;
+  readonly albumPreviewItemLabel = albumPreviewItemLabel;
+  readonly albumPreviewItemMeta = albumPreviewItemMeta;
+  readonly detailKindLabel = detailKindLabel;
+  readonly detailItemCountLabel = detailItemCountLabel;
+  readonly createdDateLabel = createdDateLabel;
+  readonly modifiedDateLabel = modifiedDateLabel;
+  readonly fileDateLabel = fileDateLabel;
+  readonly resolveFileCategory = resolveFileCategory;
+  readonly resolveFileTypeLabel = resolveFileTypeLabel;
+  readonly resolveAlbumItemTypeLabel = resolveAlbumItemTypeLabel;
+  readonly resolveAlbumItemCategory = resolveAlbumItemCategory;
+  readonly isPdfAlbumItem = isPdfAlbumItem;
+  readonly isPdfFile = isPdfFile;
+  readonly formatSize = formatSize;
+  readonly softwareLicenseLabel = softwareLicenseLabel;
 
   constructor() {
     this.route.queryParamMap.subscribe((params) => {
@@ -638,7 +660,7 @@ export class FilesComponent implements OnDestroy {
       window.clearTimeout(this.realtimeRefreshTimer);
       this.realtimeRefreshTimer = null;
     }
-    this.revokePendingPreviewUrls(this.pendingUploadFiles());
+    revokePendingPreviewUrls(this.pendingUploadFiles());
   }
 
   closeUploadPreview(): void {
@@ -695,56 +717,6 @@ export class FilesComponent implements OnDestroy {
     this.uploadFiles(files);
   }
 
-  pendingUploadCategory(file: File): FileFilter {
-    const extension = this.extractFileExtension(file.name);
-    const mimeType = file.type.trim().toLowerCase();
-
-    if (
-      extension === 'pdf' ||
-      mimeType.includes('pdf') ||
-      mimeType.includes('word') ||
-      extension === 'doc' ||
-      extension === 'docx' ||
-      extension === 'txt'
-    ) {
-      return 'document';
-    }
-
-    if (
-      mimeType.startsWith('image/') ||
-      extension === 'png' ||
-      extension === 'jpg' ||
-      extension === 'jpeg' ||
-      extension === 'webp' ||
-      extension === 'svg'
-    ) {
-      return 'image';
-    }
-
-    if (
-      mimeType.includes('spreadsheet') ||
-      mimeType.includes('excel') ||
-      extension === 'xls' ||
-      extension === 'xlsx' ||
-      extension === 'csv'
-    ) {
-      return 'spreadsheet';
-    }
-
-    if (
-      mimeType.includes('zip') ||
-      mimeType.includes('rar') ||
-      mimeType.includes('7z') ||
-      extension === 'zip' ||
-      extension === 'rar' ||
-      extension === '7z'
-    ) {
-      return 'archive';
-    }
-
-    return 'other';
-  }
-
   toggleActionMenu(fileId: number): void {
     this.openActionFileId.update((current) =>
       current === fileId ? null : fileId,
@@ -780,7 +752,7 @@ export class FilesComponent implements OnDestroy {
   openRenameModal(file: FileListItem): void {
     this.closeActionMenu();
     this.filePendingRename.set(file);
-    this.renameDraft.set(this.resolveEditableFileName(file));
+    this.renameDraft.set(resolveEditableFileName(file));
     this.renameError.set('');
   }
 
@@ -796,7 +768,7 @@ export class FilesComponent implements OnDestroy {
 
   updateRenameDraft(event: Event): void {
     this.renameDraft.set(
-      this.normalizeRenameDraft(
+      normalizeRenameDraft(
         (event.target as HTMLInputElement).value ?? '',
         this.filePendingRename(),
       ),
@@ -812,7 +784,7 @@ export class FilesComponent implements OnDestroy {
       return;
     }
 
-    const nextBaseName = this.normalizeRenameDraft(
+    const nextBaseName = normalizeRenameDraft(
       this.renameDraft(),
       file,
     ).trim();
@@ -821,7 +793,7 @@ export class FilesComponent implements OnDestroy {
       return;
     }
 
-    const extension = this.extractLockedExtensionForRename(file);
+    const extension = extractLockedExtensionForRename(file);
     const nextLabel = extension ? `${nextBaseName}${extension}` : nextBaseName;
 
     if (!Number.isInteger(file.version) || (file.version ?? 0) <= 0) {
@@ -847,7 +819,7 @@ export class FilesComponent implements OnDestroy {
           this.closeRenameModal(true);
         },
         error: (error: unknown) => {
-          const message = this.resolveErrorMessage(
+          const message = resolveErrorMessage(
             error,
             'Unable to rename file.',
           );
@@ -858,17 +830,13 @@ export class FilesComponent implements OnDestroy {
   }
 
   previewFile(file: FileListItem): void {
-    const fileUrl = this.resolveFileUrl(file);
+    const fileUrl = resolveFileUrl(file);
     if (!fileUrl) {
       this.snackbar.warning('Unable to resolve file URL.');
       return;
     }
 
     this.openFilePreview(fileUrl);
-  }
-
-  isAlbumFile(file: FileListItem): boolean {
-    return this.fileImageCount(file) > 1;
   }
 
   openDetailModal(file: FileListItem, albumItemIndex = 0): void {
@@ -907,18 +875,18 @@ export class FilesComponent implements OnDestroy {
           }
 
           const linkedAssetCount =
-            this.resolveLinkedAssetCount(detail) ??
+            resolveLinkedAssetCount(detail) ??
             file.linkedAssetCount ??
             detail.assets?.length ??
             undefined;
           const linkedSoftwareCount =
-            this.resolveLinkedSoftwareCount(detail) ??
+            resolveLinkedSoftwareCount(detail) ??
             file.linkedSoftwareCount ??
             detail.softwareLicenses?.length ??
             undefined;
 
           this.selectedFileDetail.set(
-            this.toFileDetailRecord({
+            toFileDetailRecord({
               ...file,
               ...detail,
               linkedAssets: linkedAssetCount,
@@ -931,9 +899,9 @@ export class FilesComponent implements OnDestroy {
             return;
           }
 
-          this.selectedFileDetail.set(this.toFileDetailRecord(file));
+          this.selectedFileDetail.set(toFileDetailRecord(file));
           this.detailError.set(
-            this.resolveErrorMessage(error, 'Unable to load file details.'),
+            resolveErrorMessage(error, 'Unable to load file details.'),
           );
         },
       });
@@ -956,7 +924,7 @@ export class FilesComponent implements OnDestroy {
   }
 
   openFileEntry(file: FileListItem): void {
-    if (!this.isAlbumFile(file)) {
+    if (!isAlbumFile(file)) {
       return;
     }
 
@@ -965,7 +933,7 @@ export class FilesComponent implements OnDestroy {
   }
 
   handleAlbumRowSpace(event: KeyboardEvent, file: FileListItem): void {
-    if (!this.isAlbumFile(file)) {
+    if (!isAlbumFile(file)) {
       return;
     }
 
@@ -978,7 +946,7 @@ export class FilesComponent implements OnDestroy {
   }
 
   openAlbumPreviewItem(item: AlbumPreviewItem): void {
-    const itemUrl = this.resolveAlbumItemUrl(item);
+    const itemUrl = resolveAlbumItemUrl(item);
     if (!itemUrl) {
       this.snackbar.warning('Unable to resolve item URL.');
       return;
@@ -1020,7 +988,7 @@ export class FilesComponent implements OnDestroy {
       return;
     }
 
-    const itemUrl = this.resolveAlbumItemUrl(item);
+    const itemUrl = resolveAlbumItemUrl(item);
     if (!itemUrl) {
       this.snackbar.warning('Unable to resolve item URL.');
       return;
@@ -1158,7 +1126,7 @@ export class FilesComponent implements OnDestroy {
           this.selectedDetailAlbumImageIds.set(new Set());
           this.selectedDetailAlbumItemIndex.set(0);
           this.selectedFileDetail.set(null);
-          this.openDetailModal(this.toFileListItem(latestFile));
+          this.openDetailModal(toFileListItem(latestFile));
           this.refreshCurrentViewAfterMutation();
           this.snackbar.success(
             imageIds.length === 1
@@ -1167,7 +1135,7 @@ export class FilesComponent implements OnDestroy {
           );
         },
         error: (error: unknown) => {
-          const message = this.resolveErrorMessage(
+          const message = resolveErrorMessage(
             error,
             'Unable to remove selected file items.',
           );
@@ -1205,7 +1173,7 @@ export class FilesComponent implements OnDestroy {
           this.refreshCurrentViewAfterMutation();
         },
         error: (error: unknown) => {
-          const message = this.resolveErrorMessage(
+          const message = resolveErrorMessage(
             error,
             'Unable to delete file.',
           );
@@ -1215,12 +1183,8 @@ export class FilesComponent implements OnDestroy {
       });
   }
 
-  filePrimaryLabel(file: FileListItem): string {
-    return file.fileLabel?.trim() || file.fileName || `File #${file.fileId}`;
-  }
-
   linkedFileLabel(fileId: number | null | undefined): string {
-    if (!this.isPositiveFileId(fileId)) {
+    if (!isPositiveFileId(fileId)) {
       return 'No file linked';
     }
 
@@ -1231,70 +1195,12 @@ export class FilesComponent implements OnDestroy {
     return this.assignmentFileLookup().get(fileId) ?? `File #${fileId}`;
   }
 
-  assignmentFileLabel(file: AppFileRecord): string {
-    return (
-      file.fileLabel?.trim() || file.fileName?.trim() || `File #${file.fileId}`
-    );
-  }
-
   assetLinkedFileLabel(asset: AssetRecord): string {
     return this.linkedFileLabel(asset.fileId);
   }
 
   softwareLinkedFileLabel(license: SoftwareLicenseRecord): string {
     return this.linkedFileLabel(license.fileId ?? null);
-  }
-
-  fileSecondaryLabel(file: FileListItem): string {
-    const imageCount = this.fileImageCount(file);
-    if (imageCount > 1) {
-      return `${imageCount} items · ${this.formatSize(file.fileSize ?? 0)}`;
-    }
-
-    return this.formatSize(file.fileSize ?? 0);
-  }
-
-  albumPreviewItemLabel(item: AlbumPreviewItem, index: number): string {
-    const trimmedName = item.fileName.trim();
-    return trimmedName || `Item ${index + 1}`;
-  }
-
-  albumPreviewItemMeta(item: AlbumPreviewItem): string {
-    const segments = [this.formatSize(item.fileSize ?? 0)];
-    const fileType = item.fileType?.trim();
-    if (fileType) {
-      segments.push(fileType);
-    }
-    const dateLabel = this.formatDateValue(item.uploadedAt);
-    if (dateLabel) {
-      segments.push(dateLabel);
-    }
-
-    return segments.join(' · ');
-  }
-
-  detailKindLabel(file: FileListItem): string {
-    if (this.isAlbumFile(file)) {
-      return 'Album';
-    }
-
-    switch (this.resolveFileCategory(file)) {
-      case 'document':
-        return 'Document';
-      case 'image':
-        return 'Image';
-      case 'spreadsheet':
-        return 'Spreadsheet';
-      case 'archive':
-        return 'Archive';
-      default:
-        return 'File';
-    }
-  }
-
-  detailItemCountLabel(file: FileListItem): string {
-    const count = this.fileImageCount(file);
-    return `${count} item${count === 1 ? '' : 's'}`;
   }
 
   detailLocationLabel(file: FileListItem): string {
@@ -1308,38 +1214,16 @@ export class FilesComponent implements OnDestroy {
     );
   }
 
-  canPreviewAlbumItemInline(item: AlbumPreviewItem): boolean {
-    const url = this.resolveAlbumItemUrl(item);
-    if (!url) {
-      return false;
-    }
-
-    return (
-      this.resolveAlbumItemCategory(item) === 'image' ||
-      this.isPdfAlbumItem(item)
-    );
-  }
-
   detailPreviewResourceUrl(item: AlbumPreviewItem): SafeResourceUrl | null {
-    const itemUrl = this.resolveAlbumItemUrl(item);
+    const itemUrl = resolveAlbumItemUrl(item);
     if (!itemUrl) {
       return null;
     }
 
-    const previewUrl = this.isPdfAlbumItem(item)
+    const previewUrl = isPdfAlbumItem(item)
       ? `${itemUrl}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`
       : itemUrl;
     return this.sanitizer.bypassSecurityTrustResourceUrl(previewUrl);
-  }
-
-  createdDateLabel(file: FileListItem): string {
-    return this.formatDateValue(file.createdAt) || 'Unknown date';
-  }
-
-  modifiedDateLabel(file: FileListItem): string {
-    return (
-      this.formatDateValue(file.updatedAt || file.createdAt) || 'Unknown date'
-    );
   }
 
   fileCreatedByLabel(file: FileListItem): string {
@@ -1358,214 +1242,19 @@ export class FilesComponent implements OnDestroy {
     );
   }
 
-  fileDateLabel(file: FileListItem): string {
-    const dateValue = file.createdAt || file.updatedAt;
-    if (!dateValue) {
-      return 'Unknown date';
-    }
-
-    const date = new Date(dateValue);
-    if (Number.isNaN(date.getTime())) {
-      return 'Unknown date';
-    }
-
-    const day = date.toLocaleDateString('en-GB', { day: '2-digit' });
-    const month = date.toLocaleDateString('en-US', { month: 'short' });
-    const year = date.getFullYear();
-
-    return `${day}/${month}/${year}`;
-  }
-
-  fileLinkedLabel(file: FileListItem): string {
-    if (file.linkedRecordCount === null) {
-      return 'Manage links';
-    }
-
-    if (file.linkedRecordCount === 0) {
-      return 'Manage links';
-    }
-
-    return `${file.linkedRecordCount} link${file.linkedRecordCount === 1 ? '' : 's'}`;
-  }
-
-  hasKnownLinkedRecordCount(file: FileListItem): boolean {
-    return (
-      typeof file.linkedRecordCount === 'number' && file.linkedRecordCount >= 0
-    );
-  }
-
-  fileLinkedAriaLabel(file: FileListItem): string {
-    const fileLabel = this.filePrimaryLabel(file);
-    const linkedRecords = file.linkedRecordCount;
-
-    if (linkedRecords === null) {
-      return `Manage links for ${fileLabel}`;
-    }
-
-    if (linkedRecords === 0) {
-      return `Manage links for ${fileLabel}`;
-    }
-
-    return `Manage ${linkedRecords} link${linkedRecords === 1 ? '' : 's'} for ${fileLabel}`;
-  }
-
   pendingDeleteFileName(): string {
     const file = this.filePendingDelete();
-    return file ? this.filePrimaryLabel(file) : '';
+    return file ? filePrimaryLabel(file) : '';
   }
 
   pendingRenameFileName(): string {
     const file = this.filePendingRename();
-    return file ? this.filePrimaryLabel(file) : '';
+    return file ? filePrimaryLabel(file) : '';
   }
 
   renameFileExtension(): string {
     const file = this.filePendingRename();
-    return file ? this.extractLockedExtensionForRename(file) : '';
-  }
-
-  resolveFileCategory(file: FileListItem): FileFilter {
-    const raw = `${file.fileType ?? ''} ${file.fileName ?? ''}`.toLowerCase();
-
-    if (
-      raw.includes('pdf') ||
-      raw.includes('word') ||
-      raw.endsWith('.doc') ||
-      raw.endsWith('.docx') ||
-      raw.endsWith('.txt')
-    ) {
-      return 'document';
-    }
-
-    if (
-      raw.includes('image') ||
-      raw.endsWith('.png') ||
-      raw.endsWith('.jpg') ||
-      raw.endsWith('.jpeg') ||
-      raw.endsWith('.webp') ||
-      raw.endsWith('.svg')
-    ) {
-      return 'image';
-    }
-
-    if (
-      raw.includes('spreadsheet') ||
-      raw.includes('excel') ||
-      raw.endsWith('.xls') ||
-      raw.endsWith('.xlsx') ||
-      raw.endsWith('.csv')
-    ) {
-      return 'spreadsheet';
-    }
-
-    if (
-      raw.includes('zip') ||
-      raw.includes('rar') ||
-      raw.includes('7z') ||
-      raw.endsWith('.zip') ||
-      raw.endsWith('.rar') ||
-      raw.endsWith('.7z')
-    ) {
-      return 'archive';
-    }
-
-    return 'other';
-  }
-
-  resolveFileTypeLabel(file: FileListItem): string {
-    const category = this.resolveFileCategory(file);
-
-    switch (category) {
-      case 'document':
-        return 'Document file';
-      case 'image':
-        return 'Image file';
-      case 'spreadsheet':
-        return 'Spreadsheet file';
-      case 'archive':
-        return 'Archive file';
-      default:
-        return 'File';
-    }
-  }
-
-  resolveAlbumItemTypeLabel(item: AlbumPreviewItem): string {
-    const category = this.resolveAlbumItemCategory(item);
-
-    switch (category) {
-      case 'document':
-        return 'Document item';
-      case 'image':
-        return 'Image item';
-      case 'spreadsheet':
-        return 'Spreadsheet item';
-      case 'archive':
-        return 'Archive item';
-      default:
-        return 'Album item';
-    }
-  }
-
-  resolveAlbumItemCategory(item: AlbumPreviewItem): FileFilter {
-    const raw = `${item.fileType ?? ''} ${item.fileName ?? ''}`.toLowerCase();
-
-    if (
-      raw.includes('pdf') ||
-      raw.includes('word') ||
-      raw.endsWith('.doc') ||
-      raw.endsWith('.docx') ||
-      raw.endsWith('.txt')
-    ) {
-      return 'document';
-    }
-
-    if (
-      raw.includes('image') ||
-      raw.endsWith('.png') ||
-      raw.endsWith('.jpg') ||
-      raw.endsWith('.jpeg') ||
-      raw.endsWith('.webp') ||
-      raw.endsWith('.svg')
-    ) {
-      return 'image';
-    }
-
-    if (
-      raw.includes('spreadsheet') ||
-      raw.includes('excel') ||
-      raw.endsWith('.xls') ||
-      raw.endsWith('.xlsx') ||
-      raw.endsWith('.csv')
-    ) {
-      return 'spreadsheet';
-    }
-
-    if (
-      raw.includes('zip') ||
-      raw.includes('rar') ||
-      raw.includes('7z') ||
-      raw.endsWith('.zip') ||
-      raw.endsWith('.rar') ||
-      raw.endsWith('.7z')
-    ) {
-      return 'archive';
-    }
-
-    return 'other';
-  }
-
-  isPdfAlbumItem(item: AlbumPreviewItem): boolean {
-    const fileName = item.fileName.trim().toLowerCase();
-    const fileType = item.fileType?.trim().toLowerCase() ?? '';
-
-    return fileName.endsWith('.pdf') || fileType.includes('pdf');
-  }
-
-  isPdfFile(file: FileListItem): boolean {
-    const fileName = file.fileName?.trim().toLowerCase() ?? '';
-    const fileType = file.fileType?.trim().toLowerCase() ?? '';
-
-    return fileName.endsWith('.pdf') || fileType.includes('pdf');
+    return file ? extractLockedExtensionForRename(file) : '';
   }
 
   openAssignmentModal(file: FileListItem, mode: AssignmentMode): void {
@@ -1881,7 +1570,7 @@ export class FilesComponent implements OnDestroy {
 
     const conflictingAssets = selectedAssets.filter(
       (asset) =>
-        this.isPositiveFileId(asset.fileId) &&
+        isPositiveFileId(asset.fileId) &&
         asset.fileId !== selectedFile.fileId,
     );
     if (!skipReassignmentPrompt && conflictingAssets.length > 0) {
@@ -1956,7 +1645,7 @@ export class FilesComponent implements OnDestroy {
         },
         error: (error: unknown) => {
           this.isSavingAssignment.set(false);
-          const message = this.resolveErrorMessage(
+          const message = resolveErrorMessage(
             error,
             'Unable to save file assignment.',
           );
@@ -2017,7 +1706,7 @@ export class FilesComponent implements OnDestroy {
 
     const conflictingLicenses = selectedLicenses.filter(
       (license) =>
-        this.isPositiveFileId(license.fileId) &&
+        isPositiveFileId(license.fileId) &&
         license.fileId !== selectedFile.fileId,
     );
 
@@ -2039,7 +1728,7 @@ export class FilesComponent implements OnDestroy {
 
     if (invalidVersionLicense) {
       this.assignmentError.set(
-        `Software license "${this.softwareLicenseLabel(invalidVersionLicense)}" is missing a valid version.`,
+        `Software license "${softwareLicenseLabel(invalidVersionLicense)}" is missing a valid version.`,
       );
       return;
     }
@@ -2097,7 +1786,7 @@ export class FilesComponent implements OnDestroy {
           }
         },
         error: (error: unknown) => {
-          const message = this.resolveErrorMessage(
+          const message = resolveErrorMessage(
             error,
             'Unable to save software attachment.',
           );
@@ -2164,7 +1853,7 @@ export class FilesComponent implements OnDestroy {
     }
 
     this.appendUploadTargetFile.set(null);
-    this.prepareUploadPreview(files, this.buildDefaultUploadLabel(files));
+    this.prepareUploadPreview(files, buildDefaultUploadLabel(files));
   }
 
   private openAppendUploadPreview(file: FileListItem, files: File[]): void {
@@ -2179,8 +1868,8 @@ export class FilesComponent implements OnDestroy {
   private prepareUploadPreview(files: File[], labelDraft: string): void {
     const pendingFiles: PendingUploadFile[] = files.map((file) => ({
       file,
-      isSupported: this.isSupportedFile(file),
-      previewUrl: this.resolvePreviewUrl(file),
+      isSupported: isSupportedFile(file),
+      previewUrl: resolvePreviewUrl(file),
     }));
 
     this.replacePendingUploadFiles(pendingFiles);
@@ -2211,9 +1900,9 @@ export class FilesComponent implements OnDestroy {
       return false;
     }
 
-    const supportedFiles = files.filter((file) => this.isSupportedFile(file));
+    const supportedFiles = files.filter((file) => isSupportedFile(file));
     const unsupportedFiles = files.filter(
-      (file) => !this.isSupportedFile(file),
+      (file) => !isSupportedFile(file),
     );
     if (unsupportedFiles.length > 0) {
       this.uploadError.set(
@@ -2244,7 +1933,7 @@ export class FilesComponent implements OnDestroy {
       .pipe(
         finalize(() => this.isUploading.set(false)),
         catchError((error: unknown) => {
-          const message = this.resolveErrorMessage(
+          const message = resolveErrorMessage(
             error,
             'Unable to append files to this album.',
           );
@@ -2267,7 +1956,7 @@ export class FilesComponent implements OnDestroy {
             : 'Files appended successfully.',
         );
         this.selectedFileDetail.set(null);
-        this.openDetailModal(this.toFileListItem(updatedFile));
+        this.openDetailModal(toFileListItem(updatedFile));
         this.refreshCurrentViewAfterMutation();
       });
 
@@ -2289,14 +1978,14 @@ export class FilesComponent implements OnDestroy {
       return false;
     }
 
-    const supportedFiles = files.filter((file) => this.isSupportedFile(file));
+    const supportedFiles = files.filter((file) => isSupportedFile(file));
     const unsupportedFiles = files.filter(
-      (file) => !this.isSupportedFile(file),
+      (file) => !isSupportedFile(file),
     );
     if (unsupportedFiles.length > 0) {
       const blockedFilesLabel = unsupportedFiles
         .slice(0, 3)
-        .map((file) => `${file.name} (${this.formatSize(file.size)})`)
+        .map((file) => `${file.name} (${formatSize(file.size)})`)
         .join(', ');
       const moreBlockedLabel =
         unsupportedFiles.length > 3
@@ -2325,7 +2014,7 @@ export class FilesComponent implements OnDestroy {
 
     const fileLabel =
       this.uploadLabelDraft().trim() ||
-      this.buildDefaultUploadLabel(supportedFiles);
+      buildDefaultUploadLabel(supportedFiles);
     const description = this.uploadDescriptionDraft().trim();
 
     this.filesApiService
@@ -2338,7 +2027,7 @@ export class FilesComponent implements OnDestroy {
       .pipe(
         finalize(() => this.isUploading.set(false)),
         catchError((error: unknown) => {
-          const message = this.resolveErrorMessage(
+          const message = resolveErrorMessage(
             error,
             'Unable to upload the selected album.',
           );
@@ -2365,36 +2054,9 @@ export class FilesComponent implements OnDestroy {
     return true;
   }
 
-  private resolvePreviewUrl(file: File): string | null {
-    if (!file.type.trim().toLowerCase().startsWith('image/')) {
-      return null;
-    }
-
-    return URL.createObjectURL(file);
-  }
-
   private replacePendingUploadFiles(files: PendingUploadFile[]): void {
-    this.revokePendingPreviewUrls(this.pendingUploadFiles());
+    revokePendingPreviewUrls(this.pendingUploadFiles());
     this.pendingUploadFiles.set(files);
-  }
-
-  private revokePendingPreviewUrls(files: PendingUploadFile[]): void {
-    for (const item of files) {
-      if (item.previewUrl) {
-        URL.revokeObjectURL(item.previewUrl);
-      }
-    }
-  }
-
-  private buildDefaultUploadLabel(files: File[]): string {
-    if (files.length === 1) {
-      return files[0].name;
-    }
-
-    const firstFileName = files[0]?.name?.trim();
-    return firstFileName
-      ? `${firstFileName} album`
-      : `${files.length} files album`;
   }
 
   private loadFiles(showLoading = true, requestedPage = this.page()): void {
@@ -2421,8 +2083,8 @@ export class FilesComponent implements OnDestroy {
               ? (this.files().find((item) => item.fileId === selectedFileId) ??
                 null)
               : null;
-          const sorted = this.sortFiles(
-            page.files.map((record) => this.toFileListItem(record)),
+          const sorted = sortFiles(
+            page.files.map((record) => toFileListItem(record)),
           );
           const nextFiles =
             previousSelectedFile &&
@@ -2458,20 +2120,12 @@ export class FilesComponent implements OnDestroy {
           this.totalPages.set(0);
           this.pageItems.set(0);
           this.loadError.set(
-            this.resolveErrorMessage(error, 'Unable to load files.'),
+            resolveErrorMessage(error, 'Unable to load files.'),
           );
           this.isLoading.set(false);
           this.resumeQueuedRealtimeRefresh();
         },
       });
-  }
-
-  private sortFiles(items: FileListItem[]): FileListItem[] {
-    return [...items].sort((a, b) => {
-      const dateA = new Date(a.createdAt ?? a.updatedAt ?? 0).getTime();
-      const dateB = new Date(b.createdAt ?? b.updatedAt ?? 0).getTime();
-      return dateB - dateA;
-    });
   }
 
   private applyFilePage(page: FileListPage): void {
@@ -2519,10 +2173,10 @@ export class FilesComponent implements OnDestroy {
     })
       .pipe(
         switchMap((assignmentData) => {
-          const sortedAssetTypes = this.sortAssignmentAssetTypes(
+          const sortedAssetTypes = sortAssignmentAssetTypes(
             assignmentData.assetTypes,
           );
-          const selectedAssetTypeId = this.resolveInitialAssetTypeId(
+          const selectedAssetTypeId = resolveInitialAssetTypeId(
             assignmentData.attachedAssets,
             sortedAssetTypes,
           );
@@ -2535,7 +2189,7 @@ export class FilesComponent implements OnDestroy {
                   limit: ASSET_ASSIGNMENT_PAGE_SIZE,
                 },
               )
-            : of(this.emptyAssetListPage());
+            : of(emptyAssetListPage());
 
           return assetPageRequest.pipe(
             map((assetPage) => ({
@@ -2565,7 +2219,7 @@ export class FilesComponent implements OnDestroy {
             new Map(
               this.files().map((file) => [
                 file.fileId,
-                this.assignmentFileLabel(file),
+                assignmentFileLabel(file),
               ]),
             ),
           );
@@ -2614,7 +2268,7 @@ export class FilesComponent implements OnDestroy {
           this.selectedSoftwareLicenseIds.set(new Set());
           this.attachedSoftwareLicenseIds.set(new Set());
           this.assignmentError.set(
-            this.resolveErrorMessage(error, 'Unable to load file assignments.'),
+            resolveErrorMessage(error, 'Unable to load file assignments.'),
           );
         },
       });
@@ -2644,7 +2298,7 @@ export class FilesComponent implements OnDestroy {
           this.assets.set([]);
           this.resetAssetAssignmentPageState();
           this.assignmentError.set(
-            this.resolveErrorMessage(error, 'Unable to load assets.'),
+            resolveErrorMessage(error, 'Unable to load assets.'),
           );
         },
       });
@@ -2676,46 +2330,13 @@ export class FilesComponent implements OnDestroy {
           this.softwareLicenses.set([]);
           this.resetSoftwareAssignmentPageState();
           this.assignmentError.set(
-            this.resolveErrorMessage(
+            resolveErrorMessage(
               error,
               'Unable to load software licenses.',
             ),
           );
         },
       });
-  }
-
-  private sortAssignmentAssetTypes(
-    assetTypes: AssetTypeSummaryResponse[],
-  ): AssetTypeSummaryResponse[] {
-    return [...assetTypes].sort((left, right) =>
-      left.assetType.name.localeCompare(right.assetType.name),
-    );
-  }
-
-  private resolveInitialAssetTypeId(
-    attachedAssets: AssetRecord[],
-    assetTypes: AssetTypeSummaryResponse[],
-  ): number | null {
-    const availableAssetTypeIds = new Set(
-      assetTypes
-        .map((summary) => summary.assetType.assetTypeId)
-        .filter(
-          (assetTypeId): assetTypeId is number =>
-            Number.isInteger(assetTypeId) && assetTypeId > 0,
-        ),
-    );
-    const attachedAssetTypeId = attachedAssets.find((asset) =>
-      availableAssetTypeIds.has(asset.assetTypeId),
-    )?.assetTypeId;
-
-    return (
-      attachedAssetTypeId ??
-      assetTypes.find((summary) =>
-        availableAssetTypeIds.has(summary.assetType.assetTypeId),
-      )?.assetType.assetTypeId ??
-      null
-    );
   }
 
   private replaceAssetAssignmentRecords(assets: AssetRecord[]): void {
@@ -2816,96 +2437,14 @@ export class FilesComponent implements OnDestroy {
     this.softwareAssignmentPageItems.set(0);
   }
 
-  private emptyAssetListPage(): AssetListPage {
-    return {
-      assets: [],
-      page: 1,
-      limit: ASSET_ASSIGNMENT_PAGE_SIZE,
-      totalItems: 0,
-      totalPages: 0,
-      pageItems: 0,
-    };
-  }
-
-  private assetTypeOptionLabel(summary: AssetTypeSummaryResponse): string {
-    const name = summary.assetType.name?.trim() || 'Asset type';
-    const total =
-      typeof summary.totalItems === 'number' && summary.totalItems >= 0
-        ? summary.totalItems
-        : typeof summary.filteredItems === 'number' &&
-            summary.filteredItems >= 0
-          ? summary.filteredItems
-          : null;
-
-    return total === null ? name : `${name} (${total})`;
-  }
-
   private downloadFile(file: FileListItem): void {
-    const fileUrl = this.resolveFileUrl(file);
+    const fileUrl = resolveFileUrl(file);
     if (!fileUrl) {
       this.snackbar.warning('Unable to resolve file URL.');
       return;
     }
 
     this.triggerBrowserDownload(fileUrl, file.fileName);
-  }
-
-  private resolveFileUrl(file: FileListItem): string | null {
-    if (typeof file.publicUrl === 'string' && file.publicUrl.trim()) {
-      return this.normalizeFileUrl(file.publicUrl);
-    }
-
-    const primaryImageUrl = file.images?.[0]?.publicUrl?.trim();
-    if (primaryImageUrl) {
-      return this.normalizeFileUrl(primaryImageUrl);
-    }
-
-    if (typeof file.filePath === 'string' && file.filePath.trim()) {
-      return this.normalizeFileUrl(file.filePath);
-    }
-
-    const primaryImagePath = file.images?.[0]?.filePath?.trim();
-    if (primaryImagePath) {
-      return this.normalizeFileUrl(primaryImagePath);
-    }
-
-    return null;
-  }
-
-  private resolveAlbumItemUrl(item: AlbumPreviewItem): string | null {
-    if (item.publicUrl?.trim()) {
-      return this.normalizeFileUrl(item.publicUrl);
-    }
-
-    if (item.filePath?.trim()) {
-      return this.normalizeFileUrl(item.filePath);
-    }
-
-    return null;
-  }
-
-  private normalizeFileUrl(value: string): string | null {
-    const normalized = value.trim();
-    if (!normalized) {
-      return null;
-    }
-
-    if (/^https?:\/\//i.test(normalized)) {
-      return normalized;
-    }
-
-    const apiOrigin = new URL(environment.apiUrl).origin;
-    const normalizedRelativePath = normalized.replace(/^\/+/, '');
-
-    if (normalized.startsWith('/')) {
-      return `${apiOrigin}${normalized}`;
-    }
-
-    if (normalizedRelativePath.startsWith('api/')) {
-      return `${apiOrigin}/${normalizedRelativePath}`;
-    }
-
-    return `${environment.apiUrl}/${normalizedRelativePath}`;
   }
 
   private triggerBrowserDownload(
@@ -3011,170 +2550,6 @@ export class FilesComponent implements OnDestroy {
     return this.locationContext.currentLocationId();
   }
 
-  private resolveErrorMessage(error: unknown, fallback: string): string {
-    const validationMessage = this.extractValidationMessage(error);
-    if (validationMessage) {
-      return validationMessage;
-    }
-
-    if (
-      error instanceof HttpErrorResponse &&
-      typeof error.error?.message === 'string' &&
-      error.error.message.trim()
-    ) {
-      return error.error.message.trim();
-    }
-
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'error' in error &&
-      typeof (error as { error?: { message?: unknown } }).error?.message ===
-        'string'
-    ) {
-      return (error as { error: { message: string } }).error.message;
-    }
-
-    return fallback;
-  }
-
-  private extractValidationMessage(error: unknown): string | null {
-    if (
-      error instanceof HttpErrorResponse &&
-      Array.isArray(error.error?.errors)
-    ) {
-      const joined = error.error.errors
-        .filter((item: unknown): item is string => typeof item === 'string')
-        .map((item: string) => item.trim())
-        .filter(Boolean)
-        .join(' ');
-
-      if (joined) {
-        return joined;
-      }
-    }
-
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'error' in error &&
-      Array.isArray((error as { error?: { errors?: unknown } }).error?.errors)
-    ) {
-      const joined = (error as { error: { errors: unknown[] } }).error.errors
-        .filter((item): item is string => typeof item === 'string')
-        .map((item) => item.trim())
-        .filter(Boolean)
-        .join(' ');
-
-      if (joined) {
-        return joined;
-      }
-    }
-
-    return null;
-  }
-
-  private toFileListItem(record: AppFileRecord): FileListItem {
-    const linkedAssetCount = this.resolveLinkedAssetCount(record);
-    const linkedSoftwareCount = this.resolveLinkedSoftwareCount(record);
-    return {
-      ...record,
-      linkedAssetCount,
-      linkedRecordCount:
-        linkedAssetCount === null && linkedSoftwareCount === null
-          ? null
-          : (linkedAssetCount ?? 0) + (linkedSoftwareCount ?? 0),
-      linkedSoftwareCount,
-    };
-  }
-
-  private toFileDetailRecord(
-    record: AppFileRecord & {
-      assets?: AssetRecord[] | null;
-      softwareLicenses?: FileSoftwareLicenseRecord[] | null;
-    },
-  ): FileDetailRecord {
-    const linkedAssetCount =
-      this.resolveLinkedAssetCount(record) ??
-      (Array.isArray(record.assets) ? record.assets.length : null) ??
-      undefined;
-    const linkedSoftwareCount =
-      this.resolveLinkedSoftwareCount(record) ??
-      (Array.isArray(record.softwareLicenses)
-        ? record.softwareLicenses.length
-        : null) ??
-      undefined;
-
-    return {
-      ...this.toFileListItem({
-        ...record,
-        linkedAssets: linkedAssetCount,
-        assignedSoftwareLicenseCount: linkedSoftwareCount,
-      }),
-      assets: Array.isArray(record.assets) ? record.assets : [],
-      softwareLicenses: Array.isArray(record.softwareLicenses)
-        ? record.softwareLicenses
-        : [],
-    };
-  }
-
-  private buildAlbumItems(file: FileListItem): AlbumPreviewItem[] {
-    if (Array.isArray(file.images) && file.images.length > 0) {
-      return [...file.images]
-        .sort((left, right) => {
-          const leftOrder =
-            typeof left.order === 'number'
-              ? left.order
-              : Number.MAX_SAFE_INTEGER;
-          const rightOrder =
-            typeof right.order === 'number'
-              ? right.order
-              : Number.MAX_SAFE_INTEGER;
-          return leftOrder - rightOrder;
-        })
-        .map((item) => ({
-          imageId: this.resolveAlbumItemId(item.imageId),
-          fileName: item.fileName?.trim() || file.fileName || 'Item',
-          filePath: item.filePath?.trim() || null,
-          publicUrl: item.publicUrl?.trim() || null,
-          fileSize: item.fileSize ?? null,
-          fileType: item.fileType?.trim() || null,
-          uploadedAt: item.uploadedAt ?? null,
-          order: item.order ?? null,
-        }));
-    }
-
-    const fallbackUrl = this.resolveFileUrl(file);
-    if (!fallbackUrl) {
-      return [];
-    }
-
-    return [
-      {
-        imageId: null,
-        fileName: file.fileName || this.filePrimaryLabel(file),
-        filePath: file.filePath?.trim() || null,
-        publicUrl: file.publicUrl?.trim() || fallbackUrl,
-        fileSize: file.fileSize ?? null,
-        fileType: file.fileType?.trim() || null,
-        uploadedAt: file.createdAt ?? file.updatedAt ?? null,
-        order: 1,
-      },
-    ];
-  }
-
-  private resolveAlbumItemId(value: unknown): AlbumItemId | null {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string' && value.trim()) {
-      return value.trim();
-    }
-
-    return null;
-  }
-
   private displayFileUser(
     file: FileListItem,
     keys: string[],
@@ -3190,7 +2565,7 @@ export class FilesComponent implements OnDestroy {
     }
 
     const user = this.user();
-    const currentUserId = this.resolveNumericUserId(
+    const currentUserId = resolveNumericUserId(
       user as { userId?: unknown; id?: unknown } | null | undefined,
     );
     if (currentUserId && fallbackUserId && currentUserId === fallbackUserId) {
@@ -3202,64 +2577,6 @@ export class FilesComponent implements OnDestroy {
     }
 
     return '-';
-  }
-
-  private resolveNumericUserId(
-    user: { userId?: unknown; id?: unknown } | null | undefined,
-  ): number | null {
-    if (!user) {
-      return null;
-    }
-
-    const directUserId = this.toPositiveInteger(user.userId);
-    if (directUserId) {
-      return directUserId;
-    }
-
-    return this.toPositiveInteger(user.id);
-  }
-
-  private toPositiveInteger(value: unknown): number | null {
-    const numericValue =
-      typeof value === 'number'
-        ? value
-        : typeof value === 'string'
-          ? Number(value)
-          : Number.NaN;
-
-    return Number.isInteger(numericValue) && numericValue > 0
-      ? numericValue
-      : null;
-  }
-
-  private resolveLinkedAssetCount(record: AppFileRecord): number | null {
-    const candidates = [
-      record.linkedAssets,
-      record.assignedAssetCount,
-      record.assetCount,
-      record.assetsCount,
-      record.totalAssets,
-    ];
-
-    for (const candidate of candidates) {
-      if (typeof candidate === 'number' && candidate >= 0) {
-        return candidate;
-      }
-    }
-
-    return null;
-  }
-
-  private resolveLinkedSoftwareCount(record: AppFileRecord): number | null {
-    const candidates = [record.assignedSoftwareLicenseCount];
-
-    for (const candidate of candidates) {
-      if (typeof candidate === 'number' && candidate >= 0) {
-        return candidate;
-      }
-    }
-
-    return null;
   }
 
   private updateLinkedAssetCount(fileId: number, linkedAssets: number): void {
@@ -3284,7 +2601,7 @@ export class FilesComponent implements OnDestroy {
     this.files.update((current) =>
       current.map((item) =>
         item.fileId === updatedFile.fileId
-          ? this.toFileListItem({
+          ? toFileListItem({
               ...updatedFile,
               linkedAssets: item.linkedAssetCount,
               assignedSoftwareLicenseCount: item.linkedSoftwareCount,
@@ -3294,30 +2611,6 @@ export class FilesComponent implements OnDestroy {
     );
   }
 
-  formatSize(sizeInBytes: number): string {
-    if (!Number.isFinite(sizeInBytes) || sizeInBytes <= 0) {
-      return '0 B';
-    }
-
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let size = sizeInBytes;
-    let unitIndex = 0;
-
-    while (size >= 1024 && unitIndex < units.length - 1) {
-      size /= 1024;
-      unitIndex += 1;
-    }
-
-    const precision = size >= 10 || unitIndex === 0 ? 0 : 1;
-    return `${size.toFixed(precision)} ${units[unitIndex]}`;
-  }
-
-  private isPositiveFileId(
-    fileId: number | null | undefined,
-  ): fileId is number {
-    return Number.isInteger(fileId) && (fileId ?? 0) > 0;
-  }
-
   private buildAssetReassignmentConfirmation(
     selectedFile: FileListItem,
     conflictingAssets: AssetRecord[],
@@ -3325,7 +2618,7 @@ export class FilesComponent implements OnDestroy {
     const countsByFileId = new Map<number, number>();
     for (const asset of conflictingAssets) {
       const fileId = asset.fileId;
-      if (!this.isPositiveFileId(fileId)) {
+      if (!isPositiveFileId(fileId)) {
         continue;
       }
 
@@ -3355,7 +2648,7 @@ export class FilesComponent implements OnDestroy {
         `Current links: ${linkedFileSummary}.`,
         `Examples: ${assetExamples}${moreAssetsLabel}.`,
       ],
-      itemName: `Target file: ${this.filePrimaryLabel(selectedFile)}`,
+      itemName: `Target file: ${filePrimaryLabel(selectedFile)}`,
       confirmLabel: 'Relink',
     };
   }
@@ -3367,7 +2660,7 @@ export class FilesComponent implements OnDestroy {
     const countsByFileId = new Map<number, number>();
     for (const license of conflictingLicenses) {
       const fileId = license.fileId;
-      if (!this.isPositiveFileId(fileId)) {
+      if (!isPositiveFileId(fileId)) {
         continue;
       }
 
@@ -3382,7 +2675,7 @@ export class FilesComponent implements OnDestroy {
       .join(', ');
     const licenseExamples = conflictingLicenses
       .slice(0, 3)
-      .map((license) => this.softwareLicenseLabel(license))
+      .map((license) => softwareLicenseLabel(license))
       .join(', ');
     const moreLicensesLabel =
       conflictingLicenses.length > 3
@@ -3398,124 +2691,13 @@ export class FilesComponent implements OnDestroy {
         `Current links: ${linkedFileSummary}.`,
         `Examples: ${licenseExamples}${moreLicensesLabel}.`,
       ],
-      itemName: `Target file: ${this.filePrimaryLabel(selectedFile)}`,
+      itemName: `Target file: ${filePrimaryLabel(selectedFile)}`,
       confirmLabel: 'Relink',
     };
   }
 
   private resolveFileNameById(fileId: number): string {
     return this.assignmentFileLookup().get(fileId) ?? `File #${fileId}`;
-  }
-
-  softwareLicenseLabel(
-    license: Pick<SoftwareLicenseRecord, 'softwareName' | 'softwareVersion'>,
-  ): string {
-    return license.softwareVersion?.trim()
-      ? `${license.softwareName} ${license.softwareVersion.trim()}`
-      : license.softwareName;
-  }
-
-  private isSupportedFile(file: File): boolean {
-    const extension = this.extractFileExtension(file.name);
-    const normalizedMimeType = file.type.trim().toLowerCase();
-
-    if (extension && SUPPORTED_FILE_EXTENSIONS.has(extension)) {
-      return true;
-    }
-
-    return Boolean(
-      normalizedMimeType && SUPPORTED_FILE_MIME_TYPES.has(normalizedMimeType),
-    );
-  }
-
-  private extractFileExtension(fileName: string): string {
-    const normalizedName = fileName.trim().toLowerCase();
-    const lastDotIndex = normalizedName.lastIndexOf('.');
-    if (lastDotIndex <= 0 || lastDotIndex === normalizedName.length - 1) {
-      return '';
-    }
-
-    return normalizedName.slice(lastDotIndex + 1);
-  }
-
-  private extractLockedExtension(fileName: string): string {
-    const normalizedName = fileName.trim();
-    const lastDotIndex = normalizedName.lastIndexOf('.');
-    if (lastDotIndex <= 0 || lastDotIndex === normalizedName.length - 1) {
-      return '';
-    }
-
-    return normalizedName.slice(lastDotIndex);
-  }
-
-  private normalizeRenameDraft(
-    value: string,
-    file: FileListItem | null,
-  ): string {
-    const nextValue = value ?? '';
-    if (!file) {
-      return nextValue;
-    }
-
-    const extension = this.extractLockedExtensionForRename(file);
-    if (!extension) {
-      return nextValue;
-    }
-
-    const trimmedValue = nextValue.trim();
-    if (
-      trimmedValue &&
-      trimmedValue.toLowerCase().endsWith(extension.toLowerCase())
-    ) {
-      return trimmedValue.slice(0, trimmedValue.length - extension.length);
-    }
-
-    return nextValue;
-  }
-
-  private resolveEditableFileName(file: FileListItem): string {
-    const fallbackName = file.fileName?.trim() || '';
-    const extension = this.extractLockedExtensionForRename(file);
-    const preferredName = file.fileLabel?.trim() || fallbackName;
-
-    if (!extension) {
-      return preferredName;
-    }
-
-    if (preferredName.toLowerCase().endsWith(extension.toLowerCase())) {
-      return preferredName.slice(0, preferredName.length - extension.length);
-    }
-
-    return preferredName;
-  }
-
-  private extractLockedExtensionForRename(file: FileListItem): string {
-    return this.fileImageCount(file) > 1
-      ? ''
-      : this.extractLockedExtension(file.fileName);
-  }
-
-  private fileImageCount(file: FileListItem): number {
-    return Array.isArray(file.images) && file.images.length > 0
-      ? file.images.length
-      : 1;
-  }
-
-  formatDateValue(value: string | null | undefined): string | null {
-    if (!value) {
-      return null;
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-
-    const day = date.toLocaleDateString('en-GB', { day: '2-digit' });
-    const month = date.toLocaleDateString('en-US', { month: 'short' });
-    const year = date.getFullYear();
-
-    return `${day}/${month}/${year}`;
   }
 
   private loadLocationFilterPreference(): number | null {
@@ -3558,7 +2740,7 @@ export class FilesComponent implements OnDestroy {
 
     this.filesApiService.getFile(fileId, { type: 'asset' }).subscribe({
       next: (file) => {
-        const fileListItem = this.toFileListItem(file);
+        const fileListItem = toFileListItem(file);
         this.files.update((current) =>
           current.some((item) => item.fileId === fileListItem.fileId)
             ? current

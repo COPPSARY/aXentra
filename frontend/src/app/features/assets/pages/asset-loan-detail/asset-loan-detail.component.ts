@@ -61,10 +61,29 @@ import {
 } from '../../utils/loan-extension.utils';
 import {
   getAssetLoanItemStatusLabel,
-  getAssetLoanStatusLabel,
-  resolveAssetLoanStatus,
 } from '../../utils/loan-status-display.utils';
-import { fieldNameToWords } from '../../../../shared/utils/field-name';
+import {
+  type LoanItemViewModel,
+  assetDetailLink,
+  canUpdateItemStatus,
+  formatAddedDays,
+  formatDate,
+  formatDateTime,
+  formatDurationLabel,
+  formatLoanNo,
+  formatLoanPeriod,
+  isLaterDate,
+  itemStatusLabel,
+  itemStatusTone,
+  normalizeRemark,
+  parseDateOnly,
+  resolveApiError,
+  resolveEffectiveStatus,
+  statusLabel,
+  statusTone,
+  toHistoryEntry,
+  todayDate,
+} from './asset-loan-detail.helpers';
 
 type LoanItemStatusSelection = '' | Exclude<AssetLoanItemStatus, 'Loaned'>;
 
@@ -74,18 +93,6 @@ interface LoanAssetSummary {
   assetTypeId: number | null;
   barcode: string;
   assetStatus: string;
-}
-
-interface LoanItemViewModel {
-  loanItemId: number;
-  assetId: number;
-  assetName: string;
-  assetTypeId: number | null;
-  barcode: string;
-  assetStatus: string;
-  itemStatus: AssetLoanItemStatus;
-  returnDate: string | null;
-  version: number | null;
 }
 
 type ReturnConfirmationAction = 'all' | 'selected';
@@ -196,7 +203,7 @@ export class AssetLoanDetailComponent implements OnInit {
   );
   readonly loanNo = computed(() => {
     const loan = this.loan();
-    return loan ? this.formatLoanNo(loan.assetLoanId) : '';
+    return loan ? formatLoanNo(loan.assetLoanId) : '';
   });
   readonly effectiveStatus = computed<AssetLoanStatus>(() => {
     const loan = this.loan();
@@ -204,7 +211,7 @@ export class AssetLoanDetailComponent implements OnInit {
       return 'Active';
     }
 
-    return this.resolveEffectiveStatus(loan);
+    return resolveEffectiveStatus(loan);
   });
   readonly borrowerName = computed(() => {
     const borrower = this.borrower();
@@ -239,7 +246,7 @@ export class AssetLoanDetailComponent implements OnInit {
       return '-';
     }
 
-    return this.formatLoanPeriod(loan.startLoanDate, loan.endLoanDate);
+    return formatLoanPeriod(loan.startLoanDate, loan.endLoanDate);
   });
   readonly durationLabel = computed(() => {
     const loan = this.loan();
@@ -247,14 +254,14 @@ export class AssetLoanDetailComponent implements OnInit {
       return '-';
     }
 
-    return this.formatDurationLabel(
+    return formatDurationLabel(
       loan.startLoanDate,
       loan.endLoanDate,
       this.effectiveStatus(),
     );
   });
   readonly returnDateLabel = computed(() =>
-    this.formatDate(this.loan()?.returnDate || null),
+    formatDate(this.loan()?.returnDate || null),
   );
   readonly loanExtensionInfo = computed(() => {
     const loan = this.loan();
@@ -274,7 +281,7 @@ export class AssetLoanDetailComponent implements OnInit {
         ? `Extended ${info.extensionCount} times`
         : 'Extended once';
 
-    return `${timesLabel} · ${this.formatDate(info.originalEndLoanDate)} → ${this.formatDate(info.currentEndLoanDate)}`;
+    return `${timesLabel} · ${formatDate(info.originalEndLoanDate)} → ${formatDate(info.currentEndLoanDate)}`;
   });
   readonly loanExtensionEvents = computed(() => {
     const info = this.loanExtensionInfo();
@@ -284,12 +291,12 @@ export class AssetLoanDetailComponent implements OnInit {
 
     return info.events.map((event, index) => ({
       step: index + 1,
-      fromLabel: this.formatDate(event.previousEndLoanDate),
-      toLabel: this.formatDate(event.newEndLoanDate),
+      fromLabel: formatDate(event.previousEndLoanDate),
+      toLabel: formatDate(event.newEndLoanDate),
       extendedAtLabel: event.extendedAt
-        ? this.formatDateTime(event.extendedAt)
+        ? formatDateTime(event.extendedAt)
         : '',
-      addedDaysLabel: this.formatAddedDays(
+      addedDaysLabel: formatAddedDays(
         event.previousEndLoanDate,
         event.newEndLoanDate,
       ),
@@ -297,10 +304,10 @@ export class AssetLoanDetailComponent implements OnInit {
   });
   readonly remarkText = computed(() => this.loan()?.remark?.trim() || '-');
   readonly createdAtLabel = computed(() =>
-    this.formatDateTime(this.loan()?.createdAt || null),
+    formatDateTime(this.loan()?.createdAt || null),
   );
   readonly updatedAtLabel = computed(() =>
-    this.formatDateTime(this.loan()?.updatedAt || null),
+    formatDateTime(this.loan()?.updatedAt || null),
   );
   readonly canReturnAll = computed(
     () =>
@@ -343,7 +350,7 @@ export class AssetLoanDetailComponent implements OnInit {
     () =>
       this.loanItems().filter(
         (item) =>
-          this.canUpdateItemStatus(item) && !!this.itemStatusDraftFor(item.loanItemId),
+          canUpdateItemStatus(item) && !!this.itemStatusDraftFor(item.loanItemId),
       ).length,
   );
   readonly hasSelectedReturnItems = computed(
@@ -392,8 +399,8 @@ export class AssetLoanDetailComponent implements OnInit {
       return false;
     }
 
-    const nextRemark = this.normalizeRemark(this.remarkDraft());
-    const currentRemark = this.normalizeRemark(loan.remark);
+    const nextRemark = normalizeRemark(this.remarkDraft());
+    const currentRemark = normalizeRemark(loan.remark);
     const nextEndLoanDate = this.endLoanDateDraft().trim();
 
     return currentRemark !== nextRemark || loan.endLoanDate !== nextEndLoanDate;
@@ -470,7 +477,7 @@ export class AssetLoanDetailComponent implements OnInit {
       return '';
     }
     if (status === 'Returned') {
-      return loan.returnDate ? `Returned ${this.formatDate(loan.returnDate)}` : '';
+      return loan.returnDate ? `Returned ${formatDate(loan.returnDate)}` : '';
     }
 
     const days = this.daysUntilDue();
@@ -515,11 +522,21 @@ export class AssetLoanDetailComponent implements OnInit {
   });
 
   readonly historyEntries = computed(() =>
-    this.activities().map((activity) => this.toHistoryEntry(activity)),
+    this.activities().map((activity) => toHistoryEntry(activity)),
   );
   readonly hasMoreActivities = computed(
     () => this.activities().length < this.activitiesTotal(),
   );
+
+  // Used by the template.
+  readonly canUpdateItemStatus = canUpdateItemStatus;
+  readonly assetDetailLink = assetDetailLink;
+  readonly itemStatusTone = itemStatusTone;
+  readonly statusTone = statusTone;
+  readonly statusLabel = statusLabel;
+  readonly itemStatusLabel = itemStatusLabel;
+  readonly formatDate = formatDate;
+  readonly formatDateTime = formatDateTime;
 
   ngOnInit(): void {
     this.isEditMode.set(
@@ -644,7 +661,7 @@ export class AssetLoanDetailComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          if (this.isLaterDate(nextEndLoanDate, loan.endLoanDate)) {
+          if (isLaterDate(nextEndLoanDate, loan.endLoanDate)) {
             rememberLoanEndDateExtension(loan, nextEndLoanDate);
           }
           this.isExtendLoanModalOpen.set(false);
@@ -653,7 +670,7 @@ export class AssetLoanDetailComponent implements OnInit {
         },
         error: (error: unknown) => {
           this.snackbar.error(
-            this.resolveApiError(error, 'Unable to extend this loan.'),
+            resolveApiError(error, 'Unable to extend this loan.'),
           );
         },
       });
@@ -716,25 +733,13 @@ export class AssetLoanDetailComponent implements OnInit {
     }
   }
 
-  canUpdateItemStatus(item: LoanItemViewModel): boolean {
-    return item.itemStatus === 'Loaned' && item.version !== null;
-  }
-
-  assetDetailLink(item: LoanItemViewModel): unknown[] | null {
-    if (!item.assetTypeId) {
-      return null;
-    }
-
-    return ['/assets/types', item.assetTypeId, 'assets', item.assetId];
-  }
-
   onItemRowClick(item: LoanItemViewModel, event: MouseEvent): void {
     // Rows are not navigable in return mode — the user is selecting statuses.
     if (this.isReturnMode()) {
       return;
     }
 
-    const link = this.assetDetailLink(item);
+    const link = assetDetailLink(item);
     if (!link) {
       return;
     }
@@ -753,45 +758,6 @@ export class AssetLoanDetailComponent implements OnInit {
     void this.router.navigate(link);
   }
 
-  itemStatusTone(status: AssetLoanItemStatus): string {
-    switch (status) {
-      case 'Returned':
-        return 'item-status-returned';
-      case 'Lost':
-        return 'item-status-lost';
-      case 'Damaged':
-        return 'item-status-damaged';
-      case 'Cancelled':
-        return 'item-status-cancelled';
-      case 'Loaned':
-      default:
-        return 'item-status-loaned';
-    }
-  }
-
-  statusTone(status: AssetLoanStatus): string {
-    switch (status) {
-      case 'Active':
-        return 'status-active';
-      case 'Returned':
-        return 'status-returned';
-      case 'Overdue':
-        return 'status-overdue';
-      case 'Cancelled':
-        return 'status-cancelled';
-      default:
-        return 'status-active';
-    }
-  }
-
-  statusLabel(status: AssetLoanStatus): string {
-    return getAssetLoanStatusLabel(status);
-  }
-
-  itemStatusLabel(status: AssetLoanItemStatus): string {
-    return getAssetLoanItemStatusLabel(status);
-  }
-
   saveLoanChanges(): void {
     const loan = this.loan();
     if (!loan || !this.hasMainChanges() || this.isSavingLoan()) {
@@ -805,8 +771,8 @@ export class AssetLoanDetailComponent implements OnInit {
     } = {
       version: loan.version,
     };
-    const nextRemark = this.normalizeRemark(this.remarkDraft());
-    const currentRemark = this.normalizeRemark(loan.remark);
+    const nextRemark = normalizeRemark(this.remarkDraft());
+    const currentRemark = normalizeRemark(loan.remark);
     const nextEndLoanDate = this.endLoanDateDraft().trim();
 
     if (nextRemark !== currentRemark) {
@@ -827,7 +793,7 @@ export class AssetLoanDetailComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          if (this.isLaterDate(nextEndLoanDate, loan.endLoanDate)) {
+          if (isLaterDate(nextEndLoanDate, loan.endLoanDate)) {
             rememberLoanEndDateExtension(loan, nextEndLoanDate);
           }
           this.snackbar.success(`Loan ${this.loanNo()} updated.`);
@@ -835,7 +801,7 @@ export class AssetLoanDetailComponent implements OnInit {
         },
         error: (error: unknown) => {
           this.snackbar.error(
-            this.resolveApiError(error, 'Unable to update this loan.'),
+            resolveApiError(error, 'Unable to update this loan.'),
           );
         },
       });
@@ -845,7 +811,7 @@ export class AssetLoanDetailComponent implements OnInit {
     const loan = this.loan();
     const selectedItems = this.collectSelectedReturnItems();
     const remainingLoanedCount = this.loanItems().filter((item) =>
-      this.canUpdateItemStatus(item),
+      canUpdateItemStatus(item),
     ).length - selectedItems.length;
     if (
       !loan ||
@@ -879,7 +845,7 @@ export class AssetLoanDetailComponent implements OnInit {
         },
         error: (error: unknown) => {
           this.snackbar.error(
-            this.resolveApiError(error, 'Unable to return this loan.'),
+            resolveApiError(error, 'Unable to return this loan.'),
           );
         },
       });
@@ -917,7 +883,7 @@ export class AssetLoanDetailComponent implements OnInit {
         },
         error: (error: unknown) => {
           this.snackbar.error(
-            this.resolveApiError(error, 'Unable to return selected items.'),
+            resolveApiError(error, 'Unable to return selected items.'),
           );
         },
       });
@@ -950,7 +916,7 @@ export class AssetLoanDetailComponent implements OnInit {
         },
         error: (error: unknown) => {
           this.snackbar.error(
-            this.resolveApiError(error, 'Unable to cancel this loan.'),
+            resolveApiError(error, 'Unable to cancel this loan.'),
           );
         },
       });
@@ -985,7 +951,7 @@ export class AssetLoanDetailComponent implements OnInit {
         },
         error: (error: unknown) => {
           this.snackbar.error(
-            this.resolveApiError(error, 'Unable to delete this loan.'),
+            resolveApiError(error, 'Unable to delete this loan.'),
           );
         },
       });
@@ -1031,7 +997,7 @@ export class AssetLoanDetailComponent implements OnInit {
         },
         error: (error: unknown) => {
           this.snackbar.error(
-            this.resolveApiError(error, 'Unable to update item status.'),
+            resolveApiError(error, 'Unable to update item status.'),
           );
         },
       });
@@ -1072,7 +1038,7 @@ export class AssetLoanDetailComponent implements OnInit {
       }))
       .filter(
         (entry): entry is SelectedReturnItem =>
-          this.canUpdateItemStatus(entry.item) &&
+          canUpdateItemStatus(entry.item) &&
           !!entry.nextStatus &&
           entry.item.version !== null,
       );
@@ -1152,7 +1118,7 @@ export class AssetLoanDetailComponent implements OnInit {
           this.lender.set(null);
           this.assetSummaries.set({});
           this.loadError.set(
-            this.resolveApiError(error, 'Unable to load loan details.'),
+            resolveApiError(error, 'Unable to load loan details.'),
           );
         },
       });
@@ -1218,69 +1184,6 @@ export class AssetLoanDetailComponent implements OnInit {
     return Number.isInteger(loanId) && loanId > 0 ? loanId : null;
   }
 
-  private resolveEffectiveStatus(loan: AssetLoanRecord): AssetLoanStatus {
-    return resolveAssetLoanStatus(loan);
-  }
-
-  private formatLoanNo(assetLoanId: number): string {
-    return `LN-${String(assetLoanId).padStart(5, '0')}`;
-  }
-
-  private formatLoanPeriod(startLoanDate: string, endLoanDate: string): string {
-    const start = this.parseDateOnly(startLoanDate);
-    const end = this.parseDateOnly(endLoanDate);
-    if (!start || !end) {
-      return '-';
-    }
-
-    const sameYear = start.getFullYear() === end.getFullYear();
-    const sameMonth = sameYear && start.getMonth() === end.getMonth();
-    const monthDayFormatter = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-    });
-    const monthDayYearFormatter = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-
-    if (sameMonth) {
-      const monthLabel = new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-      }).format(start);
-      return `${monthLabel} ${start.getDate()}-${end.getDate()}, ${start.getFullYear()}`;
-    }
-
-    if (sameYear) {
-      return `${monthDayFormatter.format(start)} - ${monthDayYearFormatter.format(end)}`;
-    }
-
-    return `${monthDayYearFormatter.format(start)} - ${monthDayYearFormatter.format(end)}`;
-  }
-
-  private formatDurationLabel(
-    startLoanDate: string,
-    endLoanDate: string,
-    status: AssetLoanStatus,
-  ): string {
-    const start = this.parseDateOnly(startLoanDate);
-    const end = this.parseDateOnly(endLoanDate);
-    if (!start || !end) {
-      return '-';
-    }
-
-    if (status === 'Overdue') {
-      const overdueDays = this.daysBetweenInclusive(end, this.todayDate()) - 1;
-      return overdueDays <= 1
-        ? 'Overdue by 1 day'
-        : `Overdue by ${overdueDays} days`;
-    }
-
-    const durationDays = this.daysBetweenInclusive(start, end);
-    return durationDays === 1 ? '1 day' : `${durationDays} days`;
-  }
-
   loadMoreActivities(): void {
     const loan = this.loan();
     if (loan && !this.isActivitiesLoading()) {
@@ -1297,11 +1200,11 @@ export class AssetLoanDetailComponent implements OnInit {
 
   /** Whole days from today to the due date; negative once past due. */
   private daysUntilDue(): number | null {
-    const due = this.parseDateOnly(this.loan()?.endLoanDate?.slice(0, 10));
+    const due = parseDateOnly(this.loan()?.endLoanDate?.slice(0, 10));
     if (!due) {
       return null;
     }
-    return Math.round((due.getTime() - this.todayDate().getTime()) / 86_400_000);
+    return Math.round((due.getTime() - todayDate().getTime()) / 86_400_000);
   }
 
   private loadActivities(loanId: number, page: number): void {
@@ -1340,209 +1243,5 @@ export class AssetLoanDetailComponent implements OnInit {
           this.activitiesError.set('Unable to load history.');
         },
       });
-  }
-
-  private toHistoryEntry(activity: ActivityLogItem) {
-    const metadata = activity.metadata ?? {};
-    const text = (key: string) =>
-      typeof metadata[key] === 'string' ? (metadata[key] as string).trim() : '';
-    const changedFields = Array.isArray(metadata['changedFields'])
-      ? (metadata['changedFields'] as unknown[])
-          .filter((field): field is string => typeof field === 'string')
-          .map(fieldNameToWords)
-      : [];
-
-    let summary: string;
-    let detail = '';
-    switch (activity.action) {
-      case 'created': {
-        const count = metadata['itemCount'];
-        summary =
-          typeof count === 'number'
-            ? `Created the loan with ${count} ${count === 1 ? 'item' : 'items'}`
-            : 'Created the loan';
-        break;
-      }
-      case 'updated':
-        if (metadata['extended'] === true && text('newEndLoanDate')) {
-          summary = `Extended to ${this.formatDate(text('newEndLoanDate'))}`;
-          if (text('previousEndLoanDate')) {
-            detail = `Was due ${this.formatDate(text('previousEndLoanDate'))}`;
-          }
-        } else if (text('itemStatus') && text('assetName')) {
-          summary = `Marked ${text('assetName')} as ${text('itemStatus').toLowerCase()}`;
-        } else {
-          summary = 'Updated details';
-          if (changedFields.length > 0) {
-            detail = `Changed: ${changedFields.join(', ')}`;
-          }
-        }
-        break;
-      case 'returned': {
-        const returnedCount = metadata['returnedItemCount'];
-        if (text('assetName')) {
-          summary = `Returned ${text('assetName')}`;
-        } else if (typeof returnedCount === 'number') {
-          summary = `Returned ${returnedCount} ${returnedCount === 1 ? 'item' : 'items'}`;
-        } else {
-          summary = 'Returned';
-        }
-        break;
-      }
-      case 'cancelled':
-        summary = 'Cancelled the loan';
-        break;
-      case 'deleted':
-        summary = 'Deleted the loan';
-        break;
-      case 'marked_overdue':
-        summary = 'Marked overdue';
-        break;
-      case 'shared':
-        summary =
-          metadata['shareEnabled'] === false
-            ? 'Turned off the public share link'
-            : 'Turned on the public share link';
-        break;
-      default:
-        summary = activity.action.replace(/[_-]+/g, ' ');
-        summary = summary.charAt(0).toUpperCase() + summary.slice(1);
-    }
-
-    return {
-      id: activity.activityLogId,
-      actor: activity.actorName?.trim() || 'System',
-      summary,
-      detail,
-      occurredAt: activity.occurredAt,
-      relative: this.formatRelativeTime(activity.occurredAt),
-      exact: this.formatDateTime(activity.occurredAt),
-    };
-  }
-
-  private formatRelativeTime(value: string | null): string {
-    if (!value) {
-      return '-';
-    }
-    const time = new Date(value).getTime();
-    if (Number.isNaN(time)) {
-      return '-';
-    }
-
-    const seconds = Math.round((Date.now() - time) / 1000);
-    const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-    if (seconds < 60) {
-      return 'just now';
-    }
-    if (seconds < 3600) {
-      return formatter.format(-Math.floor(seconds / 60), 'minute');
-    }
-    if (seconds < 86400) {
-      return formatter.format(-Math.floor(seconds / 3600), 'hour');
-    }
-    if (seconds < 86400 * 30) {
-      return formatter.format(-Math.floor(seconds / 86400), 'day');
-    }
-    return this.formatDate(value);
-  }
-
-  private parseDateOnly(value: string | null | undefined): Date | null {
-    if (!value) {
-      return null;
-    }
-
-    const date = new Date(`${value}T00:00:00`);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-
-    date.setHours(0, 0, 0, 0);
-    return date;
-  }
-
-  private todayDate(): Date {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return today;
-  }
-
-  private daysBetweenInclusive(start: Date, end: Date): number {
-    const msPerDay = 24 * 60 * 60 * 1000;
-    return Math.floor((end.getTime() - start.getTime()) / msPerDay) + 1;
-  }
-
-  private isLaterDate(
-    nextEndLoanDate: string,
-    currentEndLoanDate: string,
-  ): boolean {
-    const nextValue = Date.parse(`${nextEndLoanDate}T00:00:00`);
-    const currentValue = Date.parse(`${currentEndLoanDate}T00:00:00`);
-
-    return (
-      Number.isFinite(nextValue) &&
-      Number.isFinite(currentValue) &&
-      nextValue > currentValue
-    );
-  }
-
-  formatDate(value: string | null): string {
-    if (!value) {
-      return '-';
-    }
-
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(new Date(value));
-  }
-
-  formatDateTime(value: string | null): string {
-    if (!value) {
-      return '-';
-    }
-
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(value));
-  }
-
-  private formatAddedDays(
-    previousEndLoanDate: string,
-    newEndLoanDate: string,
-  ): string {
-    const previous = this.parseDateOnly(previousEndLoanDate);
-    const next = this.parseDateOnly(newEndLoanDate);
-    if (!previous || !next) {
-      return '';
-    }
-
-    const msPerDay = 24 * 60 * 60 * 1000;
-    const addedDays = Math.round(
-      (next.getTime() - previous.getTime()) / msPerDay,
-    );
-
-    if (addedDays <= 0) {
-      return '';
-    }
-
-    return addedDays === 1 ? '+1 day' : `+${addedDays} days`;
-  }
-
-  private normalizeRemark(value: string | null | undefined): string | null {
-    const normalized = value?.trim() || '';
-    return normalized ? normalized : null;
-  }
-
-  private resolveApiError(error: unknown, fallback: string): string {
-    if (error instanceof HttpErrorResponse) {
-      return error.error?.message || fallback;
-    }
-
-    return fallback;
   }
 }

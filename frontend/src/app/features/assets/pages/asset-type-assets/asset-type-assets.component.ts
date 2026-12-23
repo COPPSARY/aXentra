@@ -9,14 +9,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  catchError,
-  finalize,
-  forkJoin,
-  of,
-  Subscription,
-  switchMap,
-} from 'rxjs';
+import { forkJoin, of, Subscription } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LocationContextService } from '../../../../core/location/location-context.service';
@@ -60,23 +53,43 @@ import {
 } from '../../services/assets-api.service';
 import { AuthUser } from '../../../../core/auth/auth.models';
 import { readLoanProfileNameFromRemark } from '../../utils/loan-profile.utils';
-import {
-  buildGeneratedBarcode,
-  getAssetTypeBarcodePrefix,
-} from '../../utils/barcode-prefix.utils';
+import { getAssetTypeBarcodePrefix } from '../../utils/barcode-prefix.utils';
 import { AppButtonDirective } from '../../../../shared/components/app-button/app-button.directive';
-
-const ASSET_STATUSES: AssetStatus[] = [
-  'In Storage',
-  'Loaned',
-  'In Repair',
-  'Damaged',
-  'Lost',
-  'Disposed',
-];
-
-const OPTIMISTIC_LOCK_MESSAGE =
-  'This record was updated by someone else. Please refresh and try again.';
+import {
+  ASSET_STATUSES,
+  type AssetTableColumnKey,
+  type AssetTablePreferences,
+  type AssetTableVisibilityMap,
+  OPTIMISTIC_LOCK_MESSAGE,
+  cloneTablePreferences,
+  createDefaultTablePreferences,
+  createUserNameByIdMap,
+  displayIdentifier,
+  displayUserOption,
+  displayWarrantyExpiry,
+  generateBarcodeValue,
+  getAllAssetCount,
+  getDeleteErrorMessage,
+  getFieldBuilderErrorMessage,
+  getSaveErrorMessage,
+  getSpecInputValue,
+  isAssetViewMode,
+  isConflictError,
+  isDuplicateBarcodeError,
+  isValidMacAddress,
+  loanFromUserOptionValue,
+  normalizeDateInput,
+  normalizeSpecFieldOptionValues,
+  readAssetUserName,
+  resolveNumericUserId,
+  specSelectOptions,
+  statusTone,
+  toAssetLabelItem,
+  toFieldKey,
+  toNullableString,
+  toPositiveInteger,
+  toUserOptionValue,
+} from './asset-type-assets.helpers';
 const ASSET_VIEW_PREFERENCE_KEY = 'asset-view-mode';
 
 const ASSET_FIELD_TYPES: Array<{
@@ -104,19 +117,6 @@ type EditFieldKey =
   | 'remark';
 
 type FieldErrorMap = Partial<Record<EditFieldKey, string>>;
-
-type AssetTableColumnKey =
-  | 'name'
-  | 'serialNumber'
-  | 'status'
-  | 'warrantyExpiry'
-  | 'createdBy';
-
-type AssetTableVisibilityMap = Record<AssetTableColumnKey, boolean>;
-type AssetTablePreferences = {
-  wrapColumns: boolean;
-  visibleColumns: AssetTableVisibilityMap;
-};
 
 type AssetTableColumnDefinition = {
   key: AssetTableColumnKey;
@@ -327,10 +327,10 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     left: 0,
   });
   readonly tablePreferences = signal<AssetTablePreferences>(
-    this.createDefaultTablePreferences(),
+    createDefaultTablePreferences(),
   );
   readonly savedTablePreferences = signal<AssetTablePreferences>(
-    this.createDefaultTablePreferences(),
+    createDefaultTablePreferences(),
   );
   readonly visibleTableColumns = computed(() => this.assetTableColumns);
   readonly tableGridTemplate = computed(() =>
@@ -409,7 +409,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
 
     return [
       {
-        label: `All (${this.getAllAssetCount(response)})`,
+        label: `All (${getAllAssetCount(response)})`,
         value: null,
       },
       ...this.statusTabs().map((status) => ({
@@ -486,10 +486,10 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
 
     const options: SelectOption[] = [];
     for (const admin of this.adminUsers()) {
-      const userId = this.loanFromUserOptionValue(admin);
+      const userId = loanFromUserOptionValue(admin);
       if (userId) {
         options.push({
-          label: this.displayUserOption(admin),
+          label: displayUserOption(admin),
           value: userId,
         });
       }
@@ -502,10 +502,10 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     const options: SelectOption[] = [{ label: 'Unassigned', value: null }];
 
     for (const user of this.allUsers()) {
-      const userId = this.toUserOptionValue(user);
+      const userId = toUserOptionValue(user);
       if (userId) {
         options.push({
-          label: this.displayUserOption(user),
+          label: displayUserOption(user),
           value: userId,
         });
       }
@@ -554,6 +554,13 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     isRequired: false,
     optionValues: [''],
   };
+
+  // Used by the template.
+  readonly statusTone = statusTone;
+  readonly displayIdentifier = displayIdentifier;
+  readonly displayWarrantyExpiry = displayWarrantyExpiry;
+  readonly specSelectOptions = specSelectOptions;
+  readonly getAllAssetCount = getAllAssetCount;
 
   ngOnInit(): void {
     this.realtimeSubscription = this.realtimeService.events$.subscribe((event) => {
@@ -890,27 +897,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     this.loadAssets(true);
   }
 
-  statusTone(status: AssetStatus): string {
-    switch (status) {
-      case 'Loaned':
-        return 'status-loaned';
-      case 'In Repair':
-        return 'status-repair';
-      case 'Damaged':
-      case 'Lost':
-        return 'status-danger';
-      case 'Disposed':
-        return 'status-muted';
-      case 'In Storage':
-      default:
-        return 'status-storage';
-    }
-  }
-
-  displayIdentifier(asset: AssetRecord): string {
-    return asset.barcode || `AST-${asset.assetId}`;
-  }
-
   assetImageUrl(asset: AssetRecord): string | null {
     const imageUrl = asset.displayImage?.trim();
     return imageUrl && !this.failedAssetImageUrls().has(imageUrl)
@@ -927,7 +913,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
   }
 
   displayAssignedUser(asset: AssetRecord): string {
-    const inlineName = this.readAssetUserName(asset, [
+    const inlineName = readAssetUserName(asset, [
       'assignedUserName',
       'assignedUsername',
     ]);
@@ -952,7 +938,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       return '-';
     }
 
-    const inlineName = this.readAssetUserName(asset, [
+    const inlineName = readAssetUserName(asset, [
       'updatedByName',
       'updatedByUsername',
     ]);
@@ -969,7 +955,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
   }
 
   displayCreatedBy(asset: AssetRecord): string {
-    const inlineName = this.readAssetUserName(asset, [
+    const inlineName = readAssetUserName(asset, [
       'createdByName',
       'createdByUsername',
     ]);
@@ -983,30 +969,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     }
 
     return this.userNameById().get(asset.createdBy) ?? 'User';
-  }
-
-  displayUserOption(user: AuthUser): string {
-    return this.resolveUserDisplayName(user);
-  }
-
-  loanFromUserOptionValue(user: AuthUser): number | null {
-    return this.resolveNumericUserId(user);
-  }
-
-  toUserOptionValue(user: AuthUser): number | null {
-    return this.resolveNumericUserId(user);
-  }
-
-  displayWarrantyExpiry(asset: AssetRecord): string {
-    if (!asset.warrantyExpiryDate) {
-      return '-';
-    }
-
-    return new Intl.DateTimeFormat('en', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(asset.warrantyExpiryDate));
   }
 
   fieldError(field: EditFieldKey): string {
@@ -1072,12 +1034,12 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     const nextOptions = [...this.newSpecFieldForm.optionValues];
     nextOptions[index] = value;
     this.newSpecFieldForm.optionValues =
-      this.normalizeSpecFieldOptionValues(nextOptions);
+      normalizeSpecFieldOptionValues(nextOptions);
     this.fieldBuilderError.set('');
   }
 
   removeNewSpecFieldOption(index: number): void {
-    this.newSpecFieldForm.optionValues = this.normalizeSpecFieldOptionValues(
+    this.newSpecFieldForm.optionValues = normalizeSpecFieldOptionValues(
       this.newSpecFieldForm.optionValues.filter((_, optionIndex) => optionIndex !== index),
     );
     this.fieldBuilderError.set('');
@@ -1088,8 +1050,8 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       return false;
     }
 
-    const currentUserId = this.resolveNumericUserId(this.user());
-    const createdBy = this.toPositiveInteger(field.createdBy);
+    const currentUserId = resolveNumericUserId(this.user());
+    const createdBy = toPositiveInteger(field.createdBy);
 
     if (currentUserId && createdBy) {
       return createdBy === currentUserId;
@@ -1136,7 +1098,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
           this.snackbar.success('Specification field added.');
         },
         error: (error: unknown) => {
-          this.fieldBuilderError.set(this.getFieldBuilderErrorMessage(error));
+          this.fieldBuilderError.set(getFieldBuilderErrorMessage(error));
           this.isAddingField.set(false);
         },
       });
@@ -1153,7 +1115,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     this.newSpecFieldForm.fieldLabel = field.fieldLabel;
     this.newSpecFieldForm.fieldType = field.fieldType;
     this.newSpecFieldForm.isRequired = field.isRequired;
-    this.newSpecFieldForm.optionValues = this.normalizeSpecFieldOptionValues(
+    this.newSpecFieldForm.optionValues = normalizeSpecFieldOptionValues(
       field.options || [],
     );
   }
@@ -1214,7 +1176,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
           const spec = this.specValues().find(
             (item) => item.fieldId === updatedField.assetTypeFieldId,
           );
-          this.specForm[updatedField.assetTypeFieldId] = this.getSpecInputValue(
+          this.specForm[updatedField.assetTypeFieldId] = getSpecInputValue(
             updatedField,
             spec,
           );
@@ -1228,7 +1190,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
           this.snackbar.success('Specification field updated.');
         },
         error: (error: unknown) => {
-          if (this.isConflictError(error)) {
+          if (isConflictError(error)) {
             this.fieldBuilderError.set(OPTIMISTIC_LOCK_MESSAGE);
             this.snackbar.error(OPTIMISTIC_LOCK_MESSAGE);
             this.isAddingField.set(false);
@@ -1236,7 +1198,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.fieldBuilderError.set(this.getFieldBuilderErrorMessage(error));
+          this.fieldBuilderError.set(getFieldBuilderErrorMessage(error));
           this.isAddingField.set(false);
         },
       });
@@ -1306,7 +1268,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         },
         error: (error: unknown) => {
           this.specFieldDeleteError.set(
-            this.getFieldBuilderErrorMessage(error),
+            getFieldBuilderErrorMessage(error),
           );
           this.deletingFieldId.set(null);
         },
@@ -1362,7 +1324,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         this.loadAssets();
       },
       error: (error: unknown) => {
-        this.assetDeleteError.set(this.getDeleteErrorMessage(error));
+        this.assetDeleteError.set(getDeleteErrorMessage(error));
         this.isDeletingAsset.set(false);
       },
     });
@@ -1371,7 +1333,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
   handleStatusChange(): void {
     this.clearFieldError('status');
     this.clearFieldError('loanable');
-    const currentUserId = this.resolveNumericUserId(this.user());
+    const currentUserId = resolveNumericUserId(this.user());
 
     if (this.editForm.status === 'Loaned' && !this.editForm.loanFromUserId) {
       this.editForm.loanFromUserId = currentUserId;
@@ -1406,7 +1368,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.editForm.barcode = this.generateBarcodeValue(asset.assetTypeId);
+    this.editForm.barcode = generateBarcodeValue(asset.assetTypeId);
     this.clearFieldError('barcode');
   }
 
@@ -1574,7 +1536,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
   }
 
   saveTablePreferenceChanges(): void {
-    const nextPreferences = this.cloneTablePreferences(this.tablePreferences());
+    const nextPreferences = cloneTablePreferences(this.tablePreferences());
     this.savedTablePreferences.set(nextPreferences);
     this.persistTablePreferences(nextPreferences);
     this.showColumnSettings.set(false);
@@ -1583,7 +1545,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
 
   discardTablePreferenceChanges(): void {
     this.tablePreferences.set(
-      this.cloneTablePreferences(this.savedTablePreferences()),
+      cloneTablePreferences(this.savedTablePreferences()),
     );
     this.snackbar.error('Table layout changes discarded.');
   }
@@ -1633,7 +1595,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       nextSelection.add(assetId);
       const asset = this.assets().find((item) => item.assetId === assetId);
       if (asset) {
-        nextLabels.set(assetId, this.toAssetLabelItem(asset));
+        nextLabels.set(assetId, toAssetLabelItem(asset));
       }
     } else {
       nextSelection.delete(assetId);
@@ -1651,7 +1613,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     for (const asset of this.assets()) {
       if (selected) {
         nextSelection.add(asset.assetId);
-        nextLabels.set(asset.assetId, this.toAssetLabelItem(asset));
+        nextLabels.set(asset.assetId, toAssetLabelItem(asset));
       } else {
         nextSelection.delete(asset.assetId);
         nextLabels.delete(asset.assetId);
@@ -1774,7 +1736,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
   }
 
   openEditDrawer(asset: AssetRecord): void {
-    const currentUserId = this.resolveNumericUserId(this.user());
+    const currentUserId = resolveNumericUserId(this.user());
 
     this.editAsset.set(asset);
     this.clearValidationMessages();
@@ -1789,7 +1751,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     this.editForm.assignedUserId = asset.assignedUserId || null;
     this.editForm.ipAddress = asset.ipAddress || '';
     this.editForm.warrantyExpiryDate =
-      this.normalizeDateInput(asset.warrantyExpiryDate || '') ||
+      normalizeDateInput(asset.warrantyExpiryDate || '') ||
       asset.warrantyExpiryDate ||
       '';
     this.editForm.description = asset.description || '';
@@ -1820,7 +1782,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
           const spec = specs.specs.find(
             (item) => item.fieldId === field.assetTypeFieldId,
           );
-          this.specForm[field.assetTypeFieldId] = this.getSpecInputValue(
+          this.specForm[field.assetTypeFieldId] = getSpecInputValue(
             field,
             spec,
           );
@@ -1885,19 +1847,19 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     const payload: AssetUpdatePayload = {
       ...(typeof asset.version === 'number' ? { version: asset.version } : {}),
       assetName: this.editForm.assetName.trim(),
-      serialNumber: this.toNullableString(this.editForm.serialNumber),
-      barcode: this.toNullableString(this.editForm.barcode),
+      serialNumber: toNullableString(this.editForm.serialNumber),
+      barcode: toNullableString(this.editForm.barcode),
       status: this.editForm.status,
       loanable: resolvedLoanable,
       assignedUserId: resolvedAssignedUserId,
       ...(resolvedAssignedUserId !== null
         ? { loanToUserId: resolvedAssignedUserId }
         : {}),
-      ipAddress: this.toNullableString(this.editForm.ipAddress),
+      ipAddress: toNullableString(this.editForm.ipAddress),
       warrantyExpiryDate:
-        this.normalizeDateInput(this.editForm.warrantyExpiryDate) || null,
-      description: this.toNullableString(this.editForm.description),
-      remark: this.toNullableString(this.editForm.remark),
+        normalizeDateInput(this.editForm.warrantyExpiryDate) || null,
+      description: toNullableString(this.editForm.description),
+      remark: toNullableString(this.editForm.remark),
     };
 
     const specRequests = this.specFields()
@@ -1916,7 +1878,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         this.loadAssets();
       },
       error: (error: unknown) => {
-        if (this.isConflictError(error)) {
+        if (isConflictError(error)) {
           this.editError.set(OPTIMISTIC_LOCK_MESSAGE);
           this.snackbar.error(OPTIMISTIC_LOCK_MESSAGE);
           this.isSaving.set(false);
@@ -1928,7 +1890,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         this.editError.set(
           hasFieldError
             ? 'Please fix the highlighted fields.'
-            : this.getSaveErrorMessage(error),
+            : getSaveErrorMessage(error),
         );
         this.isSaving.set(false);
       },
@@ -1940,21 +1902,11 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     void this.router.navigateByUrl('/auth');
   }
 
-  specSelectOptions(field: AssetTypeField): SelectOption[] {
-    return [
-      { label: 'Select value', value: '' },
-      ...(field.options || []).map((option) => ({
-        label: option,
-        value: option,
-      })),
-    ];
-  }
-
   private buildSpecFieldPayload(
     currentFieldId: number | null,
   ): AssetTypeFieldCreatePayload | AssetTypeFieldUpdatePayload | null {
     const fieldLabel = this.newSpecFieldForm.fieldLabel.trim();
-    const fieldKey = this.toFieldKey(fieldLabel);
+    const fieldKey = toFieldKey(fieldLabel);
     const fieldType = this.newSpecFieldForm.fieldType;
 
     if (!fieldLabel) {
@@ -2028,42 +1980,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     this.newSpecFieldForm.optionValues = [''];
   }
 
-  private normalizeSpecFieldOptionValues(options: string[]): string[] {
-    const nonEmptyOptions = options.filter((option) => option.trim().length > 0);
-    return [...nonEmptyOptions, ''];
-  }
-
-  private toFieldKey(value: string): string {
-    return value
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .replace(/^[^a-z]+/, '');
-  }
-
-  private createDefaultTablePreferences(): AssetTablePreferences {
-    return {
-      wrapColumns: false,
-      visibleColumns: {
-        name: true,
-        serialNumber: true,
-        status: true,
-        warrantyExpiry: true,
-        createdBy: true,
-      },
-    };
-  }
-
-  private cloneTablePreferences(
-    preferences: AssetTablePreferences,
-  ): AssetTablePreferences {
-    return {
-      wrapColumns: preferences.wrapColumns,
-      visibleColumns: { ...preferences.visibleColumns },
-    };
-  }
-
   private getTablePreferenceSnapshot(preferences: AssetTablePreferences): string {
     const orderedVisibleColumns = this.assetTableColumns.reduce<
       AssetTableVisibilityMap
@@ -2103,15 +2019,15 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
   }
 
   private loadTablePreferences(): void {
-    const defaultPreferences = this.createDefaultTablePreferences();
+    const defaultPreferences = createDefaultTablePreferences();
     const storageKey = this.getTablePreferenceStorageKey();
 
     if (!storageKey) {
       const clonedDefaultPreferences =
-        this.cloneTablePreferences(defaultPreferences);
+        cloneTablePreferences(defaultPreferences);
       this.tablePreferences.set(clonedDefaultPreferences);
       this.savedTablePreferences.set(
-        this.cloneTablePreferences(clonedDefaultPreferences),
+        cloneTablePreferences(clonedDefaultPreferences),
       );
       return;
     }
@@ -2120,10 +2036,10 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       const rawValue = localStorage.getItem(storageKey);
       if (!rawValue) {
         const clonedDefaultPreferences =
-          this.cloneTablePreferences(defaultPreferences);
+          cloneTablePreferences(defaultPreferences);
         this.tablePreferences.set(clonedDefaultPreferences);
         this.savedTablePreferences.set(
-          this.cloneTablePreferences(clonedDefaultPreferences),
+          cloneTablePreferences(clonedDefaultPreferences),
         );
         return;
       }
@@ -2134,15 +2050,15 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         parsedValue,
       );
 
-      this.tablePreferences.set(this.cloneTablePreferences(nextPreferences));
-      this.savedTablePreferences.set(this.cloneTablePreferences(nextPreferences));
+      this.tablePreferences.set(cloneTablePreferences(nextPreferences));
+      this.savedTablePreferences.set(cloneTablePreferences(nextPreferences));
     } catch {
-      const clonedDefaultPreferences = this.cloneTablePreferences(
+      const clonedDefaultPreferences = cloneTablePreferences(
         defaultPreferences,
       );
       this.tablePreferences.set(clonedDefaultPreferences);
       this.savedTablePreferences.set(
-        this.cloneTablePreferences(clonedDefaultPreferences),
+        cloneTablePreferences(clonedDefaultPreferences),
       );
     }
   }
@@ -2151,7 +2067,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     fallback: AssetTablePreferences,
     candidate: Partial<AssetTablePreferences>,
   ): AssetTablePreferences {
-    const nextPreferences = this.cloneTablePreferences(fallback);
+    const nextPreferences = cloneTablePreferences(fallback);
     nextPreferences.wrapColumns = Boolean(candidate.wrapColumns);
 
     for (const column of this.assetTableColumns) {
@@ -2266,7 +2182,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
   }
 
   private syncViewModeFromQuery(value: string | null): void {
-    if (this.isAssetViewMode(value)) {
+    if (isAssetViewMode(value)) {
       this.viewMode.set(value);
       this.persistViewPreference(value);
       return;
@@ -2283,14 +2199,10 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     });
   }
 
-  private isAssetViewMode(value: string | null): value is AssetViewMode {
-    return value === 'list' || value === 'grid';
-  }
-
   private readViewPreference(): AssetViewMode | null {
     try {
       const value = localStorage.getItem(ASSET_VIEW_PREFERENCE_KEY);
-      return this.isAssetViewMode(value) ? value : null;
+      return isAssetViewMode(value) ? value : null;
     } catch {
       return null;
     }
@@ -2426,27 +2338,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       });
   }
 
-  getAllAssetCount(response: AssetTypeAssetsResponse): number {
-    const statusTotal = ASSET_STATUSES.reduce(
-      (total, status) => total + (response.statusCounts[status] ?? 0),
-      0,
-    );
-
-    if (statusTotal > 0) {
-      return statusTotal;
-    }
-
-    if (
-      typeof response.filteredItems === 'number' &&
-      Number.isFinite(response.filteredItems) &&
-      response.filteredItems >= 0
-    ) {
-      return response.filteredItems;
-    }
-
-    return Math.max(response.totalItems ?? 0, 0);
-  }
-
   getVisibleAssetCount(response: AssetTypeAssetsResponse): number {
     const selectedStatus = this.selectedStatus();
     if (selectedStatus) {
@@ -2456,7 +2347,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       }
     }
 
-    const scopedTotal = this.getAllAssetCount(response);
+    const scopedTotal = getAllAssetCount(response);
     if (
       typeof response.filteredItems === 'number' &&
       Number.isFinite(response.filteredItems) &&
@@ -2563,7 +2454,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     const fallbackAdmins =
       currentUser?.role?.toLowerCase() === 'admin' ? [currentUser] : [];
     const fallbackUsers = currentUser ? [currentUser] : [];
-    const fallbackUserNames = this.createUserNameByIdMap(fallbackUsers);
+    const fallbackUserNames = createUserNameByIdMap(fallbackUsers);
 
     this.adminUsers.set(fallbackAdmins);
     this.allUsers.set(fallbackUsers);
@@ -2577,7 +2468,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         this.adminUsers.set(admins.length ? admins : fallbackAdmins);
         this.allUsers.set(users.length ? users : fallbackUsers);
         this.userNameById.set(
-          this.createUserNameByIdMap(users.length ? users : fallbackUsers),
+          createUserNameByIdMap(users.length ? users : fallbackUsers),
         );
       },
       error: () => {
@@ -2586,30 +2477,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         this.userNameById.set(fallbackUserNames);
       },
     });
-  }
-
-  private getSpecInputValue(
-    field: AssetTypeField,
-    spec: AssetSpecValue | undefined,
-  ): string | number | boolean | null {
-    if (!spec) {
-      return field.fieldType === 'boolean' ? false : '';
-    }
-
-    switch (field.fieldType) {
-      case 'number':
-        return spec.valueNumber ?? '';
-      case 'date':
-        return (
-          this.normalizeDateInput(spec.valueDate ?? '') ?? spec.valueDate ?? ''
-        );
-      case 'boolean':
-        return spec.valueBoolean ?? false;
-      case 'select':
-      case 'text':
-      default:
-        return spec.valueText ?? '';
-    }
   }
 
   private buildSpecRequest(asset: AssetRecord, field: AssetTypeField) {
@@ -2651,7 +2518,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         return value
           ? {
               valueDate:
-                this.normalizeDateInput(String(value)) ?? String(value),
+                normalizeDateInput(String(value)) ?? String(value),
             }
           : null;
       case 'boolean':
@@ -2663,17 +2530,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
         return textValue ? { valueText: textValue } : null;
       }
     }
-  }
-
-  private toNullableString(value: string): string | null {
-    const normalizedValue = value.trim();
-    return normalizedValue || null;
-  }
-
-  private toTrimmedString(
-    value: string | number | boolean | null | undefined,
-  ): string {
-    return `${value ?? ''}`.trim();
   }
 
   private clearValidationMessages(): void {
@@ -2708,13 +2564,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     textarea.select();
     document.execCommand('copy');
     document.body.removeChild(textarea);
-  }
-
-  private generateBarcodeValue(assetTypeId: number): string {
-    return buildGeneratedBarcode(
-      getAssetTypeBarcodePrefix(assetTypeId),
-      assetTypeId,
-    );
   }
 
   private validateEditForm(): boolean {
@@ -2769,11 +2618,11 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       fieldErrors.barcode = 'Barcode cannot exceed 255 characters.';
     }
 
-    if (ipAddress && !this.isValidMacAddress(ipAddress)) {
+    if (ipAddress && !isValidMacAddress(ipAddress)) {
       fieldErrors.ipAddress = 'Enter a valid MAC address.';
     }
 
-    if (warrantyExpiryDate && !this.normalizeDateInput(warrantyExpiryDate)) {
+    if (warrantyExpiryDate && !normalizeDateInput(warrantyExpiryDate)) {
       fieldErrors.warrantyExpiryDate = 'Enter a valid warranty date.';
     }
 
@@ -2806,7 +2655,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
           break;
         }
         case 'date':
-          if (!this.normalizeDateInput(String(value))) {
+          if (!normalizeDateInput(String(value))) {
             specErrors[field.assetTypeFieldId] =
               `${field.fieldLabel} must be a valid date.`;
           }
@@ -2836,51 +2685,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       Object.keys(fieldErrors).length === 0 &&
       Object.keys(specErrors).length === 0
     );
-  }
-
-  private normalizeDateInput(value: string): string | null {
-    const trimmedValue = value.trim();
-    if (!trimmedValue) {
-      return null;
-    }
-
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmedValue);
-    if (isoMatch) {
-      const normalizedDate = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-      return this.isRealIsoDate(normalizedDate) ? normalizedDate : null;
-    }
-
-    const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmedValue);
-    if (slashMatch) {
-      const month = slashMatch[1].padStart(2, '0');
-      const day = slashMatch[2].padStart(2, '0');
-      const normalizedDate = `${slashMatch[3]}-${month}-${day}`;
-      return this.isRealIsoDate(normalizedDate) ? normalizedDate : null;
-    }
-
-    return null;
-  }
-
-  private isRealIsoDate(value: string): boolean {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (!match) {
-      return false;
-    }
-
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const date = new Date(Date.UTC(year, month - 1, day));
-
-    return (
-      date.getUTCFullYear() === year &&
-      date.getUTCMonth() === month - 1 &&
-      date.getUTCDate() === day
-    );
-  }
-
-  private isValidMacAddress(value: string): boolean {
-    return /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(value.trim());
   }
 
   private hasUnsavedChanges(): boolean {
@@ -2920,43 +2724,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     return JSON.stringify(sortedSpecValues);
   }
 
-  private getSaveErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      if (error.status === 409) {
-        return OPTIMISTIC_LOCK_MESSAGE;
-      }
-
-      const validationErrors = Array.isArray(error.error?.errors)
-        ? error.error.errors
-            .map((item: { message?: unknown }) =>
-              typeof item.message === 'string' ? item.message : '',
-            )
-            .filter(Boolean)
-        : [];
-
-      if (validationErrors.length) {
-        return validationErrors.join(' ');
-      }
-
-      const apiMessage =
-        typeof error.error?.message === 'string' ? error.error.message : '';
-
-      if (apiMessage) {
-        return apiMessage;
-      }
-
-      if (error.status === 403) {
-        return 'You do not have permission to update assets.';
-      }
-    }
-
-    return 'Unable to save asset changes.';
-  }
-
-  private isConflictError(error: unknown): boolean {
-    return error instanceof HttpErrorResponse && error.status === 409;
-  }
-
   private refreshEditAssetAfterConflict(): void {
     const currentEditAsset = this.editAsset();
     if (!currentEditAsset) {
@@ -2973,57 +2740,11 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     });
   }
 
-  private getFieldBuilderErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const validationErrors = Array.isArray(error.error?.errors)
-        ? error.error.errors
-            .map((item: { message?: unknown }) =>
-              typeof item.message === 'string' ? item.message : '',
-            )
-            .filter(Boolean)
-        : [];
-
-      if (validationErrors.length) {
-        return validationErrors.join(' ');
-      }
-
-      const apiMessage =
-        typeof error.error?.message === 'string' ? error.error.message : '';
-
-      if (apiMessage) {
-        return apiMessage;
-      }
-
-      if (error.status === 403) {
-        return 'You do not have permission to create specification fields.';
-      }
-    }
-
-    return 'Unable to add specification field.';
-  }
-
-  private getDeleteErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const apiMessage =
-        typeof error.error?.message === 'string' ? error.error.message : '';
-
-      if (apiMessage) {
-        return apiMessage;
-      }
-
-      if (error.status === 403) {
-        return 'You do not have permission to delete this item.';
-      }
-    }
-
-    return 'Unable to delete this item.';
-  }
-
   private applyBackendFieldErrors(error: unknown): boolean {
     if (
       !(error instanceof HttpErrorResponse) ||
       (!Array.isArray(error.error?.errors) &&
-        !this.isDuplicateBarcodeError(error))
+        !isDuplicateBarcodeError(error))
     ) {
       return false;
     }
@@ -3043,7 +2764,7 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
       remark: 'remark',
     };
 
-    if (this.isDuplicateBarcodeError(error)) {
+    if (isDuplicateBarcodeError(error)) {
       nextFieldErrors.barcode =
         'This barcode is already used. Generate a new barcode.';
     }
@@ -3066,42 +2787,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
 
     this.fieldErrors.set(nextFieldErrors);
     return Object.keys(nextFieldErrors).length > 0;
-  }
-
-  private isDuplicateBarcodeError(error: HttpErrorResponse): boolean {
-    const message =
-      typeof error.error?.message === 'string' ? error.error.message : '';
-
-    return (
-      /asset_barcode_key|barcode/i.test(message) &&
-      /duplicate key|unique constraint/i.test(message)
-    );
-  }
-
-  private resolveNumericUserId(
-    user: AuthUser | null | undefined,
-  ): number | null {
-    if (!user) {
-      return null;
-    }
-
-    const directUserId = this.toPositiveInteger(
-      (user as { userId?: unknown }).userId,
-    );
-    if (directUserId) {
-      return directUserId;
-    }
-
-    return this.toPositiveInteger((user as { id?: unknown }).id);
-  }
-
-  private resolveUserDisplayName(user: AuthUser): string {
-    const fullName = [user.firstName, user.lastName]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
-
-    return user.fullName || user.name || fullName || user.username;
   }
 
   private toScannedAssetResult(
@@ -3135,14 +2820,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
     };
   }
 
-  private toAssetLabelItem(asset: AssetRecord): AssetLabelItem {
-    return {
-      assetId: asset.assetId,
-      assetName: asset.assetName,
-      barcode: asset.barcode?.trim().toUpperCase() || '',
-    };
-  }
-
   private switchToScannedAssetLocation(result: ScannedAssetResult): boolean {
     if (!result.locationId) {
       return true;
@@ -3159,54 +2836,6 @@ export class AssetTypeAssetsComponent implements OnInit, OnDestroy {
 
     this.assetLocationScope.savePreferredLocationId(result.locationId);
     return true;
-  }
-
-  private createUserNameByIdMap(users: AuthUser[]): Map<number, string> {
-    const userNameMap = new Map<number, string>();
-
-    for (const user of users) {
-      const userId = this.resolveNumericUserId(user);
-      if (!userId) {
-        continue;
-      }
-
-      userNameMap.set(userId, this.resolveUserDisplayName(user));
-    }
-
-    return userNameMap;
-  }
-
-  private readAssetUserName(asset: AssetRecord, keys: string[]): string | null {
-    const unknownAsset = asset as unknown as Record<string, unknown>;
-
-    for (const key of keys) {
-      const value = unknownAsset[key];
-      if (typeof value === 'string' && value.trim()) {
-        return value.trim();
-      }
-    }
-
-    return null;
-  }
-
-  private toPositiveInteger(value: unknown): number | null {
-    if (typeof value === 'number') {
-      return Number.isInteger(value) && value > 0 ? value : null;
-    }
-
-    if (typeof value === 'string') {
-      const trimmedValue = value.trim();
-      if (!trimmedValue) {
-        return null;
-      }
-
-      const numericValue = Number(trimmedValue);
-      return Number.isInteger(numericValue) && numericValue > 0
-        ? numericValue
-        : null;
-    }
-
-    return null;
   }
 
   private scheduleRealtimeRefresh(): void {
