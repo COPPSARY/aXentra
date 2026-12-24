@@ -1,12 +1,12 @@
 # aXentra web client
 
-The browser app for [aXentra](../README.md), an IT asset inventory system. It is an Angular 19 single-page app that works with the [aXentra API](../backend/README.md).
+The browser app for [aXentra](../README.md), an IT asset inventory system. It is an Angular 21 single-page app that works with the [aXentra API](../backend/README.md).
 
 ## Technology
 
 | Area | Technology |
 |---|---|
-| Framework | Angular 19 with standalone components |
+| Framework | Angular 21 with standalone components |
 | Language | TypeScript (strict) |
 | State and HTTP | Angular signals and RxJS |
 | Styling | Tailwind CSS 4 and CSS design tokens |
@@ -16,7 +16,7 @@ The browser app for [aXentra](../README.md), an IT asset inventory system. It is
 
 ## Quick start
 
-You need Node.js 20 (20.11.1 or later), npm and a [running backend](../backend/README.md#quick-start).
+You need Node.js 20.19 or later (or 22.12 or later), npm and a [running backend](../backend/README.md#quick-start).
 
 ```bash
 npm ci

@@ -4,7 +4,7 @@
 
 aXentra keeps one record of the equipment, software licenses and files an IT team is responsible for: what exists, where it is, who has it, and when it is due back. Administrators work within the locations assigned to them, while super administrators manage the whole organization.
 
-![Angular 19](https://img.shields.io/badge/Angular-19-DD0031?logo=angular&logoColor=white)
+![Angular 21](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Express 4](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
@@ -52,7 +52,7 @@ The browser talks only to the API, which handles authentication, access rules an
 
 | Part | Built with |
 |---|---|
-| [`frontend/`](frontend/README.md) | Angular 19, TypeScript, Tailwind CSS 4, RxJS |
+| [`frontend/`](frontend/README.md) | Angular 21, TypeScript, Tailwind CSS 4, RxJS |
 | [`backend/`](backend/README.md) | Node.js, Express 4, TypeScript, Joi |
 | Data and files | Supabase: PostgreSQL, Storage, Realtime |
 | Tests | Vitest and Supertest (backend), Karma and Jasmine (frontend) |
@@ -61,7 +61,7 @@ The browser talks only to the API, which handles authentication, access rules an
 
 ### Requirements
 
-- Node.js 20 (20.11.1 or later) and npm
+- Node.js 20.19 or later, or 22.12 or later, and npm
 - A Supabase project
 
 ### 1. Clone the repository
@@ -135,6 +135,8 @@ aXentra/
 2. Make the change and add or update its tests.
 3. Run the tests and build for each project you changed.
 4. Open a pull request that explains what changed and why.
+
+The [CI workflow](.github/workflows/ci.yml) type-checks, tests and builds both projects for each pull request.
 
 When an endpoint changes, update its OpenAPI entry and the matching frontend types in the same pull request.
 

@@ -84,8 +84,7 @@ Provide at least:
 - A long, random secret for signing access tokens
 - The web client address that may call the API, which is `http://localhost:4200` for local development
 
-The example file uses a different web client port, so change it.
-Otherwise the browser blocks requests from the web client.
+If the web client address does not match, the browser blocks its requests.
 Do not commit your local configuration.
 
 The database must already contain the project schema.
