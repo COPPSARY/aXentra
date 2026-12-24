@@ -1,128 +1,111 @@
-# aXentra - IT Asset Inventory Management System
+# aXentra web client
 
-## Project Objective
+The browser app for [aXentra](../README.md), an IT asset inventory system. It is an Angular 21 single-page app that works with the [aXentra API](../backend/README.md).
 
-aXentra is a comprehensive web-based IT Asset Inventory Management System designed to streamline the tracking, management, and lifecycle of IT assets within an organization. The system provides a centralized platform for managing physical IT assets, including computers, peripherals, and other equipment, with features for barcode scanning, asset categorization, location-based tracking, and loan management.
+## Technology
 
-### Key Features
+| Area | Technology |
+|---|---|
+| Framework | Angular 21 with standalone components |
+| Language | TypeScript (strict) |
+| State and HTTP | Angular signals and RxJS |
+| Styling | Tailwind CSS 4 and CSS design tokens |
+| Icons | Lucide |
+| Labels and scanning | ZXing and JsBarcode |
+| Tests | Karma, Jasmine and fast-check |
 
-- **Asset Management**: Create, view, and manage IT assets with detailed information and categorization
-- **Barcode Scanning**: Quick asset identification and tracking using barcode scanning capabilities
-- **Location-Based Tracking**: Organize and track assets by their physical location within the organization
-- **Asset Lending System**: Manage asset loans and track which assets are in use and when they will be returned
-- **Dashboard Analytics**: Visual overview of asset distribution, upcoming returns, expiring items, and recent activities
-- **User Management**: Role-based access control with Super Admin privileges
-- **Authentication & Authorization**: Secure login system with token-based authentication
-- **Multi-location Support**: Support for multiple organizational locations with context-aware asset filtering
+## Quick start
 
-## Technology Stack
-
-- **Frontend**: Angular 21 (standalone components)
-- **Build Tool**: Angular CLI
-- **Testing**: Karma & Jasmine
-- **Styling**: CSS
-- **Authentication**: Token-based (JWT)
-
-## Development Setup
-
-### Prerequisites
-
-- Node.js (v22 recommended)
-- npm or yarn package manager
-
-### Installation
-
-1. Clone the repository
-2. Install dependencies:
+You need Node.js 20.19 or later (or 22.12 or later), npm and a [running backend](../backend/README.md#quick-start).
 
 ```bash
-npm install
-```
-
-### Development Server
-
-Start the local development server:
-
-```bash
+npm ci
 npm start
 ```
 
-Navigate to `http://localhost:4200/` in your browser. The application will automatically reload whenever you modify source files.
+Open `http://localhost:4200`. The page reloads when you save a source file.
 
-### Code Scaffolding
+The development build calls the API at `http://localhost:5000/api`. If the page loads but every request is blocked by CORS, add `http://localhost:4200` to the origins the backend allows.
 
-Generate new components using Angular CLI:
+## Commands
 
-```bash
-ng generate component component-name
-```
+Run these from the `frontend/` directory.
 
-For a complete list of available schematics, run:
+| Task | Command |
+|---|---|
+| Start the development server | `npm start` |
+| Build for production | `npm run build` |
+| Rebuild on change | `npm run watch` |
+| Run tests in Chrome and watch for changes | `npm test` |
+| Run tests once without a window | `npm test -- --watch=false --browsers=ChromeHeadless` |
+| Run one test file | `npm test -- --watch=false --browsers=ChromeHeadless --include='**/auth.interceptor.spec.ts'` |
 
-```bash
-ng generate --help
-```
+The production build is written to `dist/`. It also type-checks the code and templates.
 
-### Building
+## Browser tests
 
-Build the project for production:
-
-```bash
-ng build
-```
-
-Build artifacts are stored in the `dist/` directory with optimization for performance.
-
-### Running Tests
-
-Execute unit tests with Karma:
+The browser tests in `e2e/` check the whole system: they start the real backend and web client, then sign in, open the main pages, and loan and return an asset.
 
 ```bash
-npm test
+npm run e2e
 ```
 
-For end-to-end testing:
+They need Google Chrome and a local Postgres and PostgREST, set up as in the [CI workflow](../.github/workflows/ci.yml). Ports 4200 and 5000 must be free. The tests always use a throwaway local database, never the project from your local configuration.
 
-```bash
-ng e2e
-```
+## Main pages
 
-## Project Structure
+| Path | Page | Access |
+|---|---|---|
+| `/dashboard` | Inventory summary | Signed in |
+| `/assets` | Asset types and assets | Signed in |
+| `/assets/loans` | Asset loans | Signed in |
+| `/licenses` | Software licenses | Signed in |
+| `/files` | Files | Signed in |
+| `/location` | Location selection | Signed in |
+| `/users/profiles` | Profiles | Administrators and super administrators |
+| `/users` | User administration | Super administrators |
+| `/public/loan/:token` | Shared loan | Anyone with the link |
 
-```
+Most pages also need a selected location. All routes are defined in [`app.routes.ts`](src/app/app.routes.ts) and load on demand.
+
+## Project structure
+
+```text
 src/
 ├── app/
-│   ├── core/                 # Core services (auth, location)
-│   ├── features/             # Feature modules
-│   │   ├── assets/          # Asset management
-│   │   ├── auth/            # Authentication pages
-│   │   ├── dashboard/       # Dashboard analytics
-│   │   ├── location/        # Location selection
-│   │   ├── profile/         # User profile
-│   │   └── users/           # User management
-│   ├── shared/              # Shared components and services
-│   └── app.routes.ts        # Application routing
-├── environments/            # Environment configuration
-└── main.ts                  # Application entry point
+│   ├── core/            App-wide services
+│   │   ├── auth/        Session, route guards and HTTP interceptor
+│   │   ├── location/    Selected location
+│   │   ├── realtime/    Live updates
+│   │   └── search/      Global search
+│   ├── features/        Pages, components and services for each area
+│   │   ├── assets/      Assets, asset types, labels and loans
+│   │   ├── auth/        Sign-in and password reset
+│   │   ├── dashboard/
+│   │   ├── files/
+│   │   ├── licenses/
+│   │   ├── location/
+│   │   ├── profile/     The signed-in user's own profile
+│   │   ├── public-loan/ Shared loan page
+│   │   └── users/       Users and profiles
+│   ├── shared/          Reusable components, layout, patterns and tokens
+│   └── app.routes.ts    All routes
+├── environments/        API address for each build
+└── styles.css           Global styles and design tokens
 ```
 
-## Configuration
+## How it works
 
-Environment-specific settings are managed in:
+- **Authentication:** the [HTTP interceptor](src/app/core/auth/auth.interceptor.ts) adds the access token to API requests. If a request is rejected because the session expired, it refreshes the session once and retries. Services should not add tokens themselves.
+- **Access:** route guards control navigation only. The backend decides what a user can read or change.
+- **Location:** the selected location is remembered in the browser and used by the feature services.
+- **Live updates:** the app listens to an event stream from the API.
 
-- `src/environments/environment.ts` - Production
-- `src/environments/environment.development.ts` - Development
+## Conventions
 
-## API Integration
-
-The application communicates with a backend API for:
-
-- Authentication (`/api/auth`)
-- Asset management
-- User management
-- Location data
-
-## Additional Resources
-
-- [Angular Documentation](https://angular.dev)
-- [Angular CLI Overview](https://angular.dev/tools/cli)
+- Use standalone components and add new pages as lazy-loaded routes.
+- Use `inject()` for dependencies, signals for state and observables for HTTP.
+- Use `@if` and `@for` in templates.
+- Check `src/app/shared/` before building a new button, select, table or dialog.
+- Use the design tokens in `src/styles.css` instead of fixed colors and radii. When a token changes, update `src/app/shared/tokens/token-table.ts` too.
+- Keep test files next to the code they cover, named `*.spec.ts`.
