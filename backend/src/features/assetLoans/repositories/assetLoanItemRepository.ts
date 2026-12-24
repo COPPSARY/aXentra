@@ -1,12 +1,10 @@
 import { supabase } from "../../../config/supabase.js";
 import type { LocationScope } from "../../../shared/types/auth.js";
-import { AssetLoanItem, type AssetLoanItemProps } from "../models/assetLoanItemModel.js";
+import { AssetLoanItem } from "../models/assetLoanItemModel.js";
 import type { AssetLoanItemStatus } from "../../../shared/utils/constants.js";
-import { throwOptimisticLockConflict } from "../../../shared/utils/optimisticLocking.js";
 import {
   applyLocationScope,
   unwrapRepositoryError,
-  type RowUpdates,
 } from "../../../shared/repositories/repositoryHelpers.js";
 
 const SELECT_COLUMNS =
@@ -54,54 +52,6 @@ export class AssetLoanItemRepository {
 
     unwrapRepositoryError(error, "Failed to fetch asset loan item");
     return AssetLoanItem.fromRow(data);
-  }
-
-  static async bulkInsert(rows: AssetLoanItemProps[] = []) {
-    if (!rows.length) {
-      return [];
-    }
-
-    const insertRows = rows.map((row) =>
-      AssetLoanItem.toInsertRow(new AssetLoanItem(row))
-    );
-
-    const { data, error } = await supabase
-      .from("asset_loan_item")
-      .insert(insertRows)
-      .select(SELECT_COLUMNS);
-
-    unwrapRepositoryError(error, "Failed to create asset loan items");
-    return (data || []).map((row) => AssetLoanItem.fromRow(row));
-  }
-
-  static async update(loanItemId: number, updates: RowUpdates, expectedVersion: number) {
-    const { data, error } = await supabase
-      .from("asset_loan_item")
-      .update({
-        ...updates,
-        version: expectedVersion + 1,
-      })
-      .eq("loan_item_id", loanItemId)
-      .eq("version", expectedVersion)
-      .select(SELECT_COLUMNS)
-      .maybeSingle();
-
-    unwrapRepositoryError(error, "Failed to update asset loan item");
-
-    if (!data) {
-      throwOptimisticLockConflict("Asset loan item");
-    }
-
-    return AssetLoanItem.fromRow(data);
-  }
-
-  static async deleteByLoanId(assetLoanId: number) {
-    const { error } = await supabase
-      .from("asset_loan_item")
-      .delete()
-      .eq("asset_loan_id", assetLoanId);
-
-    unwrapRepositoryError(error, "Failed to delete asset loan items");
   }
 
   static async countByLoanIdAndStatus(assetLoanId: number, itemStatus: AssetLoanItemStatus) {

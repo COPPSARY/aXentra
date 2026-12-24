@@ -1,9 +1,14 @@
 import type { LocationScope } from "../types/auth.js";
+import { ConflictError } from "../utils/AppError.js";
 
-/** The error shape Supabase returns from a query. Only `message` is relied on here. */
+/** The error shape Supabase returns from a query. */
 export interface RepositoryError {
   message: string;
+  code?: string;
 }
+
+/** SQLSTATE our database functions raise when a row changed since the caller read it. */
+const CONFLICT_SQLSTATE = "PT409";
 
 /** Column patch for an update, in database (snake_case) names. Built field by field by the services. */
 export type RowUpdates = Record<string, unknown>;
@@ -20,6 +25,10 @@ export function unwrapRepositoryError(
   context: string
 ): asserts error is null | undefined {
   if (!error) return;
+  if (error.code === CONFLICT_SQLSTATE) {
+    // The message is written for the client, so it is passed on unchanged.
+    throw new ConflictError(error.message);
+  }
   error.message = `${context}: ${error.message}`;
   throw error;
 }
