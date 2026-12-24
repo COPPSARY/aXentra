@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LocationContextService } from '../../../core/location/location-context.service';
+import type { AssetRecord } from '../models/asset-view.models';
 import { AssetsApiService } from './assets-api.service';
 
 describe('AssetsApiService', () => {
@@ -539,5 +540,26 @@ describe('AssetsApiService', () => {
     });
 
     expect(barcode).toBe('ITA-7PK2-M9QX');
+  });
+
+  it('reads the borrower from the profile the API returns', () => {
+    let asset: AssetRecord | undefined;
+    service.lookupAssetByBarcode('AST-000003').subscribe((result) => {
+      if (result.status !== 'not_found') {
+        asset = result.asset;
+      }
+    });
+
+    httpMock.expectOne(`${environment.apiUrl}/assets/asset-tag/AST-000003`).flush({
+      assetId: 3,
+      assetName: 'Laptop',
+      status: 'Loaned',
+      loanToProfileId: 1,
+      loanToProfile: { profileId: 1, fullName: 'Jamie Rivera', department: 'Design' },
+    });
+
+    expect(asset?.assignedUserId).toBe(1);
+    expect(asset?.assignedUserName).toBe('Jamie Rivera');
+    expect(asset?.assignedUserDepartment).toBe('Design');
   });
 });

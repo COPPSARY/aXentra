@@ -1,3 +1,5 @@
+import type { AssetRecord } from '../models/asset-view.models';
+
 export interface LoanRecipientProfile {
   profileId: number;
   fullName: string;
@@ -62,4 +64,41 @@ export function readLoanProfileNameFromRemark(
   );
 
   return match?.[1]?.trim() || null;
+}
+
+type AssetBorrower = Pick<
+  AssetRecord,
+  | 'assignedUserId'
+  | 'assignedUserName'
+  | 'assignedUsername'
+  | 'assignedUserDepartment'
+  | 'description'
+  | 'remark'
+  | 'status'
+>;
+
+/**
+ * Name of the person an asset is lent to, or '-'. The borrower is a profile, so
+ * its id must never be looked up among user accounts.
+ */
+export function assetBorrowerName(asset: AssetBorrower): string {
+  return (
+    asset.assignedUserName?.trim() ||
+    asset.assignedUsername?.trim() ||
+    readLoanProfileNameFromRemark(asset.description) ||
+    readLoanProfileNameFromRemark(asset.remark) ||
+    (asset.assignedUserId ? `Profile #${asset.assignedUserId}` : '-')
+  );
+}
+
+/** Line under the borrower's name: their department when it is known. */
+export function assetBorrowerDetail(asset: AssetBorrower): string {
+  const department = asset.assignedUserDepartment?.trim();
+  if (department) {
+    return department;
+  }
+
+  return asset.status === 'Loaned' || assetBorrowerName(asset) !== '-'
+    ? 'Current borrower'
+    : 'No borrower';
 }

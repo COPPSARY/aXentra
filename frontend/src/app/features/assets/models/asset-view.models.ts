@@ -96,8 +96,10 @@ export interface AssetRecord {
   status: AssetStatus;
   loanable?: boolean | null;
   warrantyExpiryDate: string | null;
+  /** The borrower's profile id. Profiles and user accounts are numbered separately. */
   assignedUserId: number | null;
   assignedUserName?: string | null;
+  assignedUserDepartment?: string | null;
   assignedUsername?: string | null;
   fileId: number | null;
   createdBy: number | null;
