@@ -164,8 +164,8 @@ export const config = {
     from: process.env.EMAIL_FROM || "noreply@example.com",
   },
 
-  frontendUrl: frontendUrl || "http://localhost:5173",
-  frontendOrigins: (frontendUrl || "http://localhost:5173")
+  frontendUrl: frontendUrl || "http://localhost:4200",
+  frontendOrigins: (frontendUrl || "http://localhost:4200")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean),
