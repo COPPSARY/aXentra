@@ -1,7 +1,7 @@
-# IT Asset Inventory Backend
+# aXentra API
 
-This service manages IT assets for multiple locations.
-It supplies a REST API for administrators and system integrations.
+The backend for [aXentra](../README.md), an IT asset inventory system.
+It manages IT assets for multiple locations and supplies the REST API used by the [web client](../frontend/README.md).
 
 The service manages these resources:
 
@@ -13,6 +13,7 @@ The service manages these resources:
 - Software licenses
 - Asset loans and extensions
 - Dashboard data and search results
+- Activity history
 - Real-time server events
 
 ## Architecture
@@ -74,29 +75,22 @@ Run all commands from this `backend/` directory.
 npm ci
 ```
 
-### 2. Create the environment file
+### 2. Configure the service
 
-```bash
-cp .env.example .env
-```
+Create your local configuration from the example file in this directory.
+Provide at least:
 
-Set these values before startup:
+- The URL and service-role key of your Supabase project
+- A long, random secret for signing access tokens
+- The web client address that may call the API, which is `http://localhost:4200` for local development
 
-```env
-NODE_ENV=development
-PORT=5000
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-JWT_SECRET=use-a-long-random-secret
-FRONTEND_URL=http://localhost:4200
-```
+If the web client address does not match, the browser blocks its requests.
+Do not commit your local configuration.
 
-You can use `SUPABASE_KEY` when a service-role key is not available.
-The key must permit the startup database check.
+The database must already contain the project schema.
+Run `npm run migrate` to create or update it. See [Database migrations](#database-migrations).
 
-The startup process connects to Supabase.
-It checks the configured storage buckets when the key permits this check.
-Use a database that contains the required project schema.
+At startup, the service checks the database connection and the storage buckets.
 
 ### 3. Start the development server
 
@@ -131,6 +125,13 @@ Use these local URLs:
 
 The API documentation is not available in production mode.
 
+### 5. Create the first account
+
+The service has no public sign-up and no seed script.
+On a new database, insert the first `super_admin` directly into the `users` table.
+Store the password as an Argon2id hash made with `User.hashPassword()` from [`userModel.ts`](src/features/users/models/userModel.ts).
+That account can then create the other users.
+
 ## Commands
 
 | Task | Command |
@@ -157,6 +158,7 @@ These aliases are also available:
 
 The package has no lint script.
 `npm start` runs `dist/server.js`, so run `npm run build` first.
+
 ### Database migrations
 
 | Command | Result |
@@ -185,6 +187,7 @@ Row Level Security closes every table to the public Supabase keys.
 | Dashboard | `/api/dashboard` | Summary data |
 | Search | `/api/search` | Location-scoped search |
 | Real-time | `/api/realtime` | Server-sent event stream |
+| Activity | `/api/activity` | Activity history |
 
 The loan module also has a public share route.
 All authentication routes are public by design.
@@ -235,6 +238,7 @@ The service receives the validated value.
 
 ```text
 backend/
+├── migrations/          Database schema and changes
 ├── src/
 │   ├── config/          Runtime configuration and startup
 │   ├── docs/            OpenAPI source and module documents
@@ -257,7 +261,6 @@ backend/
 │   │   └── tests/       Tests for shared code, the naming contract, and test helpers
 │   ├── app.ts           Express application
 │   └── server.ts        Process entry point
-├── .env.example
 ├── Dockerfile
 ├── package.json
 ├── tsconfig.json        Type checking for src, tests included
@@ -287,14 +290,8 @@ npx vitest run -t "should reject stale version"
 
 ## Production notes
 
-Production startup requires these settings:
-
-- `JWT_SECRET`
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_KEY`
-- `FRONTEND_URL`
-
-Production startup rejects a localhost frontend URL.
+Production startup requires a token signing secret, the Supabase URL and key, and the public web client address.
+It rejects a localhost web client address.
 Production refresh cookies use secure transport by default.
 
 The server handles `SIGINT` and `SIGTERM`.
@@ -310,7 +307,7 @@ It runs the process as the `node` user.
 
 | Document | Purpose |
 |---|---|
-| [Onboarding Guide](src/docs/markdown/ONBOARDING.md) | Start work in the codebase |
+| [Onboarding Guide](ONBOARDING.md) | Start work in the codebase |
 | [OpenAPI source](src/docs/swagger/openapi.yaml) | Review the API contract |
 
 Start with the onboarding guide when you make your first change.
