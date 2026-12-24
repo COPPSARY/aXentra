@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   Directive,
   ElementRef,
@@ -6,6 +5,7 @@ import {
   Input,
   OnDestroy,
   Renderer2,
+  DOCUMENT
 } from '@angular/core';
 
 import { AppTooltipDirective } from '../app-tooltip/app-tooltip.directive';

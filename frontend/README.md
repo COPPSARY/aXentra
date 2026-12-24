@@ -17,7 +17,7 @@ aXentra is a comprehensive web-based IT Asset Inventory Management System design
 
 ## Technology Stack
 
-- **Frontend**: Angular 19+ (standalone components)
+- **Frontend**: Angular 21 (standalone components)
 - **Build Tool**: Angular CLI
 - **Testing**: Karma & Jasmine
 - **Styling**: CSS
@@ -27,7 +27,7 @@ aXentra is a comprehensive web-based IT Asset Inventory Management System design
 
 ### Prerequisites
 
-- Node.js (v18 or higher recommended)
+- Node.js (v22 recommended)
 - npm or yarn package manager
 
 ### Installation
