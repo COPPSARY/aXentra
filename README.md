@@ -1,151 +1,228 @@
+<div align="center">
+
 # aXentra
 
-**IT asset inventory for organizations with several locations.**
+**A full-stack IT asset management system for organizations with several locations.**
 
-aXentra keeps one record of the equipment, software licenses and files an IT team is responsible for: what exists, where it is, who has it, and when it is due back. Administrators work within the locations assigned to them, while super administrators manage the whole organization.
+Know what you own, where it is, who has it, and when it is due back.
 
+[![CI](https://github.com/COPPSARY/aXentra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/COPPSARY/aXentra/actions/workflows/ci.yml)
 ![Angular 21](https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express-5FA04E?logo=nodedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Express 4](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
 
-[Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [Development](#development) · [Documentation](#documentation)
+[Features](#features) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Project structure](#project-structure) · [Development](#development) · [Documentation](#documentation)
+
+</div>
+
+![aXentra dashboard with overdue loans, upcoming returns, warranties and inventory status](docs/images/dashboard.png)
+
+aXentra replaces the spreadsheets an IT team uses to track equipment. Assets, loans, software licenses, files and people live in one system, so a laptop's record also shows its label, warranty and current borrower.
+
+It is one TypeScript application from the browser to the API, backed by PostgreSQL. This repository holds all of it: the web app, the API and the database schema.
 
 ## Features
 
-- **Asset inventory:** define your own asset types and fields, then record products, specifications, photos and status for each asset.
-- **Labels and scanning:** print QR code labels and scan them with a device camera to open an asset.
-- **Loans:** lend one or more assets to a person, extend or return them, and track overdue loans. A loan can be shared through a public link that shows limited details.
-- **Software licenses:** track expiry dates and available seats, and assign licenses to assets.
-- **Files:** store documents and images, and link them to other records.
-- **Search and dashboard:** search across resources and see inventory totals, upcoming returns and expiring items.
-- **Activity history:** see who changed what, and when.
-- **Live updates:** changes made by other users appear without a page reload.
-
-### Roles
-
-| Role | Access |
+| Area | What you can do |
 |---|---|
-| `admin` | Manages assets, loans, licenses, files and profiles in assigned locations |
-| `super_admin` | Has the same abilities in every location, and also manages users and locations |
+| **Assets** | Create your own asset types with custom fields. Record products, serial numbers, warranties, photos and status. |
+| **Labels and scanning** | Print labels with a QR code and barcode, then scan one with a device camera to open the asset. |
+| **Loans** | Lend several assets at once, extend the due date, return items one by one or together, and see what is overdue. Share a read-only loan page by link. |
+| **Software licenses** | Track expiry dates and seats, and assign licenses to the assets that use them. |
+| **Files** | Keep invoices, manuals and photos, and link them to assets and licenses. |
+| **Dashboard** | See overdue loans, returns due this week, equipment out of service and warranties about to end. |
+| **Search** | Find assets, people, products, licenses and files from one search box. |
+| **Activity history** | See who changed what, and when. |
 
-The API enforces these rules on every protected request.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/asset.png" alt="Asset page with its details, current loan and printable label"></td>
+    <td width="50%"><img src="docs/images/loans.png" alt="Loan list showing ongoing, overdue and returned loans"></td>
+  </tr>
+  <tr>
+    <td align="center">An asset with its label and current loan</td>
+    <td align="center">Loans, with overdue ones marked</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/loan.png" alt="Loan page with items, borrower and return progress"></td>
+    <td width="50%"><img src="docs/images/licenses.png" alt="Software licenses with expiry dates and seats used"></td>
+  </tr>
+  <tr>
+    <td align="center">One loan, its items and return progress</td>
+    <td align="center">Licenses with expiry dates and seats</td>
+  </tr>
+</table>
 
-## Architecture
+<sub>The screenshots use made-up data.</sub>
+
+## How it works
 
 ```mermaid
 flowchart LR
-    Browser[Angular web client] -->|REST| API[Express API]
-    API -->|Live events| Browser
-    API --> DB[(PostgreSQL)]
-    API --> Storage[(File storage)]
-    Realtime[Realtime] --> API
-    DB --> Realtime
-    subgraph Supabase
-        DB
-        Storage
-        Realtime
+    User([Administrator]) --> Web
+    Guest([Loan link visitor]) --> Web
+
+    subgraph aXentra
+        Web["Web app<br/>Angular, Tailwind CSS"]
+        API["API<br/>Express, TypeScript"]
+        Web -- "requests" --> API
+        API -- "live updates" --> Web
     end
+
+    subgraph Supabase
+        DB[("PostgreSQL")]
+        Files[("File storage")]
+        Events["Realtime"]
+        DB --> Events
+    end
+
+    API --> DB
+    API --> Files
+    Events --> API
 ```
 
-The browser talks only to the API, which handles authentication, access rules and all access to Supabase.
+The web app never talks to the database directly. Every action goes through the API, which checks it before anything is saved. For example, when an administrator lends a laptop:
 
-| Part | Built with |
+```mermaid
+sequenceDiagram
+    actor Admin as Administrator
+    participant Web as Web app
+    participant API
+    participant DB as PostgreSQL
+    participant Others as Other open browsers
+
+    Admin->>Web: Fill in the loan form
+    Web->>API: Create the loan
+    API->>API: Check session, role, location and input
+    API->>DB: Save the loan and mark the assets as loaned
+    API-->>Web: Return the new loan
+    Web-->>Admin: Show the loan page
+    DB-->>API: Report the change
+    API-->>Others: Send a live update
+```
+
+### Technology
+
+| Layer | Built with | Responsible for |
+|---|---|---|
+| Web app | Angular 21, TypeScript, Tailwind CSS 4, RxJS | Pages, forms, label printing and scanning |
+| API | Node.js, Express 4, TypeScript, Joi | Sign-in, permissions, validation and business rules |
+| Data | Supabase: PostgreSQL, Storage, Realtime | Records, files and change events |
+| Quality | Vitest, Supertest, Karma, Jasmine, GitHub Actions | Tests and builds for the whole system |
+
+### Access and security
+
+| Role | Can do |
 |---|---|
-| [`frontend/`](frontend/README.md) | Angular 21, TypeScript, Tailwind CSS 4, RxJS |
-| [`backend/`](backend/README.md) | Node.js, Express 4, TypeScript, Joi |
-| Data and files | Supabase: PostgreSQL, Storage, Realtime |
-| Tests | Vitest and Supertest (backend), Karma and Jasmine (frontend) |
+| `admin` | Manage assets, loans, licenses, files and profiles in the locations assigned to them |
+| `super_admin` | Do the same in every location, and manage users and locations |
 
-## Getting started
+- The API checks the role and location on every protected request. Hiding a page in the web app is never the only protection.
+- Passwords are hashed with Argon2. Sessions use expiring access tokens and a refresh cookie.
+- License keys are left out of lists and only returned when a single license is opened.
+- Edits to a record that someone else has just changed are refused instead of overwriting their work.
 
-### Requirements
+## Quick start
 
-- Node.js 20.19 or later, or 22.12 or later, and npm
-- A Supabase project
+You need **Node.js 20.19 or later (or 22.12 or later)**, npm and a **Supabase project**.
 
-### 1. Clone the repository
+**1. Get the code and install both parts**
 
 ```bash
 git clone https://github.com/COPPSARY/aXentra.git
 cd aXentra
+npm ci --prefix backend
+npm ci --prefix frontend
 ```
 
-### 2. Prepare the database
+**2. Set up the database**
 
-For a new database, run [`schema.sql`](backend/migrations/schema.sql) in the Supabase SQL editor, then run each `migration_*.sql` file from [`backend/migrations/`](backend/migrations/) in filename order.
+In the Supabase SQL editor, run [`schema.sql`](backend/migrations/schema.sql), then each `migration_*.sql` file in [`backend/migrations/`](backend/migrations/) in filename order.
 
-### 3. Start the API
+For live updates, also turn on Supabase Realtime for the tables listed in [`tableConfig.ts`](backend/src/features/realtime/services/tableConfig.ts). The migrations only do this for the activity history.
 
-Complete the [backend configuration](backend/README.md#2-configure-the-service) first, then run:
+**3. Connect the API to your project**
+
+Follow [Configure the service](backend/README.md#2-configure-the-service). Then [create the first account](backend/README.md#5-create-the-first-account), because there is no public sign-up.
+
+**4. Start the system**
+
+Run each command in its own terminal, from the repository root:
 
 ```bash
-cd backend
-npm ci
-npm run dev
+npm run dev --prefix backend
 ```
-
-The API runs at `http://localhost:5000`. Open `http://localhost:5000/health` to check that it is up.
-
-### 4. Start the web client
-
-In a second terminal, from the repository root:
 
 ```bash
-cd frontend
-npm ci
-npm start
+npm start --prefix frontend
 ```
 
-Open `http://localhost:4200`.
+| Open | Address |
+|---|---|
+| Web app | `http://localhost:4200` |
+| API documentation | `http://localhost:5000/api/docs` |
+| API health check | `http://localhost:5000/health` |
 
-There is no public sign-up. On a new database, the first super administrator must be [added directly to the database](backend/README.md#5-create-the-first-account).
-
-## Development
-
-The backend and frontend are separate npm projects, so run commands inside the folder you are working on.
-
-| Task | `backend/` | `frontend/` |
-|---|---|---|
-| Start with live reload | `npm run dev` | `npm start` |
-| Run tests | `npm test` | `npm test` |
-| Check types | `npm run typecheck` | `npm run build` |
-| Build for production | `npm run build` | `npm run build` |
+## Project structure
 
 ```text
 aXentra/
-├── backend/
-│   ├── migrations/      Database schema and changes
+├── frontend/                 Web app
+│   └── src/app/
+│       ├── core/             Session, selected location, search, live updates
+│       ├── features/         Pages for each area
+│       └── shared/           Reusable components, layout, design tokens
+├── backend/                  API
+│   ├── migrations/           Database schema and changes
 │   └── src/
-│       ├── config/      Startup and permissions
-│       ├── docs/        OpenAPI specification and module guides
-│       ├── features/    One folder per feature
-│       └── shared/      Code used across features
-└── frontend/
-    ├── public/          Static files
-    └── src/app/
-        ├── core/        Authentication, location, search and live updates
-        ├── features/    One folder per area of the app
-        └── shared/      Reusable components, layout and design tokens
+│       ├── config/           Startup and permissions
+│       ├── features/         Routes, rules and queries for each area
+│       ├── shared/           Code used across features
+│       └── docs/             API specification and module guides
+├── docs/images/              Screenshots
+└── .github/workflows/        Continuous integration
 ```
 
-### Contributing
+Both sides are organized by feature, so one area of the product is easy to follow from the page to the database:
 
-1. Create a branch from `main`.
-2. Make the change and add or update its tests.
-3. Run the tests and build for each project you changed.
-4. Open a pull request that explains what changed and why.
+| Area | Web app: `frontend/src/app/features/` | API: `backend/src/features/` | Endpoint |
+|---|---|---|---|
+| Assets | `assets/` | `assets/`, `assetTypes/`, `products/` | `/api/assets` |
+| Loans | `assets/`, `public-loan/` | `assetLoans/` | `/api/loans` |
+| Licenses | `licenses/` | `softwareLicenses/` | `/api/licenses` |
+| Files | `files/` | `files/` | `/api/files` |
+| Dashboard | `dashboard/` | `dashboard/` | `/api/dashboard` |
+| People | `users/`, `profile/` | `users/`, `profiles/` | `/api/users`, `/api/profiles` |
+| Locations | `location/` | `locations/` | `/api/locations` |
+| Sign-in | `auth/` | `auth/` | `/api/auth` |
 
-The [CI workflow](.github/workflows/ci.yml) type-checks, tests and builds both projects for each pull request.
+## Development
 
-When an endpoint changes, update its OpenAPI entry and the matching frontend types in the same pull request.
+Run these from the repository root:
+
+| Task | API | Web app |
+|---|---|---|
+| Start with live reload | `npm run dev --prefix backend` | `npm start --prefix frontend` |
+| Run tests | `npm test --prefix backend` | `npm test --prefix frontend` |
+| Build for production | `npm run build --prefix backend` | `npm run build --prefix frontend` |
+
+### Making a change
+
+Most features touch the whole system. Work from the data outward:
+
+1. **Database:** add a migration in `backend/migrations/` and update `schema.sql`.
+2. **API:** update the feature's validation, rules and queries, then its OpenAPI entry.
+3. **Web app:** update the matching types, service and page.
+4. **Tests:** cover the change on each side you touched.
+
+Open one pull request with all of it. [CI](.github/workflows/ci.yml) checks, tests and builds both sides.
 
 ## Documentation
 
-| Document | Covers |
+| Guide | Read it for |
 |---|---|
-| [Backend README](backend/README.md) | Setup, commands, access control and API areas |
-| [Backend onboarding](backend/ONBOARDING.md) | Making a first backend change |
-| [Module guides](backend/src/docs/markdown/) | Rules and endpoints for each backend module |
-| [Frontend README](frontend/README.md) | Setup, structure and conventions |
-| API reference | Swagger UI at `http://localhost:5000/api/docs` while the development API is running |
+| [API guide](backend/README.md) | Configuration, commands, access rules and production notes |
+| [Web app guide](frontend/README.md) | Commands, pages, structure and conventions |
+| [Onboarding](backend/ONBOARDING.md) | Making a first API change |
+| [Module guides](backend/src/docs/markdown/) | The rules and endpoints of each module |
