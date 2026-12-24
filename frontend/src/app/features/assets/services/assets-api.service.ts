@@ -132,6 +132,7 @@ export class AssetsApiService {
   private toFrontendAssetRecord<T extends AssetRecord>(asset: T): T {
     const rawAsset = asset as AssetRecord & {
       loanToProfileId?: unknown;
+      loanToProfile?: { fullName?: unknown; department?: unknown } | null;
       macAddress?: unknown;
       location?: unknown;
       locationId?: unknown;
@@ -178,6 +179,12 @@ export class AssetsApiService {
     return {
       ...asset,
       assignedUserId: normalizedAssignedUserId,
+      assignedUserName:
+        asset.assignedUserName ??
+        this.readTrimmedString(rawAsset.loanToProfile?.fullName),
+      assignedUserDepartment:
+        asset.assignedUserDepartment ??
+        this.readTrimmedString(rawAsset.loanToProfile?.department),
       locationId: normalizedLocationId,
       locationName: normalizedLocationName,
       ipAddress: normalizedIpAddress,

@@ -49,7 +49,8 @@ import {
   AssetLoanStatus,
 } from '../../models/asset-loan.models';
 import {
-  readLoanProfileNameFromRemark,
+  assetBorrowerDetail,
+  assetBorrowerName,
   stripLoanProfileRemark,
 } from '../../utils/loan-profile.utils';
 import { readLoanExtensionInfo } from '../../utils/loan-extension.utils';
@@ -297,53 +298,11 @@ export class AssetDetailsComponent implements OnInit, OnDestroy {
   });
   readonly assignedOwner = computed(() => {
     const asset = this.asset();
-    if (!asset) {
-      return '-';
-    }
-
-    const assignedUser = this.displayAssetUser(
-      asset,
-      ['assignedUserName', 'assignedUsername'],
-      asset.assignedUserId,
-    );
-
-    if (assignedUser !== '-') {
-      return assignedUser;
-    }
-
-    return (
-      readLoanProfileNameFromRemark(asset.description) ??
-      readLoanProfileNameFromRemark(asset.remark) ??
-      '-'
-    );
+    return asset ? assetBorrowerName(asset) : '-';
   });
-  readonly assignedOwnerRole = computed(() => {
+  readonly assignedOwnerDetail = computed(() => {
     const asset = this.asset();
-    if (!asset) {
-      return '-';
-    }
-
-    if (asset.assignedUserId) {
-      const user = this.users().find(
-        (item) => this.resolveNumericUserId(item) === asset.assignedUserId,
-      );
-      if (user?.role?.trim()) {
-        return user.role.trim();
-      }
-    }
-
-    if (
-      readLoanProfileNameFromRemark(asset.description) ||
-      readLoanProfileNameFromRemark(asset.remark)
-    ) {
-      return 'Current borrower';
-    }
-
-    if (asset.status === 'Loaned') {
-      return 'Current borrower';
-    }
-
-    return 'No role';
+    return asset ? assetBorrowerDetail(asset) : '-';
   });
   readonly createdBy = computed(() => {
     const asset = this.asset();
